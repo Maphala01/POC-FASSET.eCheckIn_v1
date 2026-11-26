@@ -1,0 +1,342 @@
+﻿@*
+    Searchable dropdown. Turns every <select class="js-searchable"> on the
+    page into a single control: click it, type in the search box inside the
+    list, pick an option. The original <select> stays in the form (hidden),
+    so the value posts exactly as before and its "change" event still fires.
+
+    Include once per page:  @Html.Partial("_SearchableSelect")
+    Optional on the select: data-placeholder="Choose an employee…"
+                            data-search-placeholder="Search employees…"
+*@
+<style>
+    .ss {
+        position: relative;
+        width: 100%;
+    }
+
+        .ss .ss-control {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            text-align: left;
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #fff;
+            font: inherit;
+            font-size: 14px;
+            color: #0f172a;
+            cursor: pointer;
+            box-sizing: border-box;
+        }
+
+            .ss .ss-control:focus, .ss.open .ss-control {
+                outline: none;
+                border-color: #0284c7;
+                box-shadow: 0 0 0 3px rgba(2, 132, 199, .15);
+            }
+
+            .ss .ss-control .ss-text {
+                flex: 1;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+                .ss .ss-control .ss-text.placeholder {
+                    color: #94a3b8;
+                }
+
+            .ss .ss-control .ss-caret {
+                flex-shrink: 0;
+                width: 16px;
+                height: 16px;
+                color: #64748b;
+                transition: transform .15s;
+            }
+
+        .ss.open .ss-caret {
+            transform: rotate(180deg);
+        }
+
+        .ss.invalid .ss-control {
+            border-color: #dc2626;
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
+        }
+
+        .ss .ss-panel {
+            display: none;
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: calc(100% + 4px);
+            z-index: 1000;
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, .18);
+            overflow: hidden;
+        }
+
+        .ss.open .ss-panel {
+            display: block;
+        }
+
+        .ss .ss-search-wrap {
+            position: relative;
+            padding: 8px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+            .ss .ss-search-wrap svg {
+                position: absolute;
+                left: 18px;
+                top: 50%;
+                transform: translateY(-50%);
+                width: 15px;
+                height: 15px;
+                color: #94a3b8;
+                pointer-events: none;
+            }
+
+        .ss .ss-search {
+            width: 100%;
+            margin: 0;
+            box-sizing: border-box;
+            padding: 8px 10px 8px 32px;
+            border: 1px solid #e2e8f0;
+            border-radius: 7px;
+            font: inherit;
+            font-size: 13.5px;
+            background: #f8fafc;
+        }
+
+            .ss .ss-search:focus {
+                outline: none;
+                border-color: #0284c7;
+                background: #fff;
+            }
+
+        .ss .ss-list {
+            list-style: none;
+            margin: 0;
+            padding: 4px;
+            max-height: 260px;
+            overflow-y: auto;
+        }
+
+        .ss .ss-group {
+            padding: 8px 10px 4px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            color: #64748b;
+        }
+
+        .ss .ss-option {
+            padding: 8px 10px;
+            border-radius: 6px;
+            font-size: 13.5px;
+            color: #0f172a;
+            cursor: pointer;
+        }
+
+            .ss .ss-option .ss-sub {
+                color: #64748b;
+                font-size: 12px;
+            }
+
+            .ss .ss-option.active {
+                background: #e0f2fe;
+            }
+
+            .ss .ss-option.selected {
+                font-weight: 700;
+                color: #1b3f6e;
+            }
+
+        .ss .ss-empty {
+            padding: 12px 10px;
+            font-size: 13px;
+            color: #94a3b8;
+            text-align: center;
+        }
+</style>
+
+<script>
+    (function () {
+        var CARET = '<svg class="ss-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        var SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5" stroke-linecap="round"/></svg>';
+
+        function enhance(select) {
+            if (select.dataset.ssReady) return;
+            select.dataset.ssReady = '1';
+
+            var required = select.required;
+            select.required = false;              // the hidden select can't show the browser's message
+            select.style.display = 'none';
+            select.tabIndex = -1;
+
+            var wrap = document.createElement('div');
+            wrap.className = 'ss';
+            wrap.innerHTML =
+                '<button type="button" class="ss-control" aria-haspopup="listbox" aria-expanded="false"><span class="ss-text"></span>' + CARET + '</button>' +
+                '<div class="ss-panel"><div class="ss-search-wrap">' + SEARCH +
+                '<input type="text" class="ss-search" autocomplete="off" /></div><ul class="ss-list" role="listbox"></ul></div>';
+            select.parentNode.insertBefore(wrap, select.nextSibling);
+
+            var control = wrap.querySelector('.ss-control');
+            var text = wrap.querySelector('.ss-text');
+            var search = wrap.querySelector('.ss-search');
+            var list = wrap.querySelector('.ss-list');
+            var placeholder = select.getAttribute('data-placeholder') || (select.options[0] && !select.options[0].value ? select.options[0].text : 'Choose…');
+            search.placeholder = select.getAttribute('data-search-placeholder') || 'Search…';
+            if (select.id) {
+                var label = document.querySelector('label[for="' + select.id + '"]');
+                if (label) label.addEventListener('click', function (e) { e.preventDefault(); control.focus(); });
+            }
+
+            var items = [];   // { el, option } for each visible option row
+            var activeIndex = -1;
+
+            function optionLabel(opt) { return opt.text; }
+
+            function refreshText() {
+                var opt = select.options[select.selectedIndex];
+                var has = opt && opt.value;
+                text.textContent = has ? optionLabel(opt) : placeholder;
+                text.classList.toggle('placeholder', !has);
+            }
+
+            function build(query) {
+                var q = (query || '').trim().toLowerCase();
+                list.innerHTML = '';
+                items = [];
+                var children = select.children;
+                for (var i = 0; i < children.length; i++) {
+                    var node = children[i];
+                    if (node.tagName === 'OPTGROUP') {
+                        var groupOpts = Array.prototype.filter.call(node.children, function (o) { return matches(o, q); });
+                        if (!groupOpts.length) continue;
+                        var g = document.createElement('li');
+                        g.className = 'ss-group';
+                        g.textContent = node.label;
+                        list.appendChild(g);
+                        groupOpts.forEach(addOption);
+                    } else if (node.tagName === 'OPTION' && matches(node, q)) {
+                        addOption(node);
+                    }
+                }
+                if (!items.length) {
+                    var empty = document.createElement('li');
+                    empty.className = 'ss-empty';
+                    empty.textContent = 'No matches';
+                    list.appendChild(empty);
+                }
+                var selectedIdx = items.findIndex(function (it) { return it.option.selected && it.option.value; });
+                setActive(selectedIdx >= 0 ? selectedIdx : (q ? 0 : -1));
+            }
+
+            function matches(opt, q) {
+                if (opt.disabled) return false;
+                if (!opt.value && (q || required)) return false;   // no "none" row when searching or when a choice is required
+                return !q || opt.text.toLowerCase().indexOf(q) !== -1;
+            }
+
+            function addOption(opt) {
+                var li = document.createElement('li');
+                li.className = 'ss-option' + (opt.selected && opt.value ? ' selected' : '');
+                li.setAttribute('role', 'option');
+                var t = opt.text;
+                var m = t.match(/^(.*?)\s(\(.*\))$/);   // "Name (Department)" -> name + grey department
+                if (m) {
+                    li.textContent = m[1] + ' ';
+                    var sub = document.createElement('span');
+                    sub.className = 'ss-sub';
+                    sub.textContent = m[2];
+                    li.appendChild(sub);
+                } else {
+                    li.textContent = t;
+                }
+                var index = items.length;
+                li.addEventListener('mousedown', function (e) { e.preventDefault(); choose(index); });
+                li.addEventListener('mousemove', function () { if (activeIndex !== index) setActive(index); });
+                list.appendChild(li);
+                items.push({ el: li, option: opt });
+            }
+
+            function setActive(i) {
+                if (activeIndex >= 0 && items[activeIndex]) items[activeIndex].el.classList.remove('active');
+                activeIndex = i;
+                if (i >= 0 && items[i]) {
+                    items[i].el.classList.add('active');
+                    items[i].el.scrollIntoView({ block: 'nearest' });
+                }
+            }
+
+            function choose(i) {
+                var it = items[i];
+                if (!it) return;
+                select.value = it.option.value;
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+                wrap.classList.remove('invalid');
+                refreshText();
+                close();
+                control.focus();
+            }
+
+            function open() {
+                document.querySelectorAll('.ss.open').forEach(function (o) { if (o !== wrap) o.classList.remove('open'); });
+                wrap.classList.add('open');
+                control.setAttribute('aria-expanded', 'true');
+                search.value = '';
+                build('');
+                setTimeout(function () { search.focus(); }, 0);
+            }
+
+            function close() {
+                wrap.classList.remove('open');
+                control.setAttribute('aria-expanded', 'false');
+            }
+
+            control.addEventListener('click', function () { wrap.classList.contains('open') ? close() : open(); });
+            control.addEventListener('keydown', function (e) {
+                if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+                else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) { open(); search.value = e.key; build(e.key); }
+            });
+            search.addEventListener('input', function () { build(search.value); });
+            search.addEventListener('keydown', function (e) {
+                if (e.key === 'ArrowDown') { e.preventDefault(); setActive(Math.min(activeIndex + 1, items.length - 1)); }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(Math.max(activeIndex - 1, 0)); }
+                else if (e.key === 'Enter') { e.preventDefault(); if (activeIndex >= 0) choose(activeIndex); }
+                else if (e.key === 'Escape') { e.preventDefault(); close(); control.focus(); }
+                else if (e.key === 'Tab') { close(); }
+            });
+            document.addEventListener('mousedown', function (e) { if (!wrap.contains(e.target)) close(); });
+
+            // Keep the button text right if code changes the select.
+            select.addEventListener('change', refreshText);
+
+            // Stand in for the browser's "required" check.
+            if (required && select.form) {
+                select.form.addEventListener('submit', function (e) {
+                    if (!select.value) {
+                        e.preventDefault();
+                        wrap.classList.add('invalid');
+                        open();
+                    }
+                });
+            }
+
+            refreshText();
+        }
+
+        function enhanceAll() { document.querySelectorAll('select.js-searchable').forEach(enhance); }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', enhanceAll);
+        else enhanceAll();
+        window.enhanceSearchableSelects = enhanceAll;
+    })();
+</script>

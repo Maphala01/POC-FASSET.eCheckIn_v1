@@ -1,0 +1,481 @@
+﻿@using FASSET.eCheckIn_v1.Services
+@{
+    ViewBag.Title = "Logins";
+    ViewBag.WideContent = true;
+    var users = (List<AdminUserRow>)ViewBag.Users;
+    string currentUser = ViewBag.CurrentUser as string;
+    string newUser = TempData["ResetUser"] as string;
+    string newPassword = TempData["ResetPassword"] as string;
+}
+<style>
+    .lg-wrap {
+        max-width: 1150px;
+        margin: 0 auto;
+    }
+
+    .lg-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+
+        .lg-head h2 {
+            margin: 0 0 4px;
+        }
+
+    .lg-sub {
+        color: #64748b;
+        font-size: 13.5px;
+        margin: 0;
+        max-width: 640px;
+    }
+
+    .lg-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .btn-primary-sm, .btn-ghost-sm {
+        display: inline-block;
+        padding: 9px 16px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 13.5px;
+        text-decoration: none;
+        cursor: pointer;
+        border: 1px solid transparent;
+        line-height: 1.2;
+    }
+
+    .btn-primary-sm {
+        background: #1b3f6e;
+        color: #fff;
+    }
+
+        .btn-primary-sm:hover {
+            background: #14304f;
+            color: #fff;
+            text-decoration: none;
+        }
+
+    .btn-ghost-sm {
+        background: #fff;
+        color: #1b3f6e;
+        border-color: #cbd5e1;
+    }
+
+        .btn-ghost-sm:hover {
+            background: #f1f5f9;
+            text-decoration: none;
+        }
+
+    .cred-panel {
+        background: #fffbeb;
+        border: 1px solid #fcd34d;
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 18px;
+        color: #78350f;
+        font-size: 13.5px;
+    }
+
+    .cred-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 18px;
+        margin: 8px 0 4px;
+    }
+
+    .cred-code {
+        font-family: Consolas, 'Courier New', monospace;
+        font-size: 18px;
+        font-weight: 700;
+        background: #fff;
+        border: 1px dashed #f59e0b;
+        border-radius: 8px;
+        padding: 4px 12px;
+        color: #0f172a;
+    }
+
+    .lg-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    .lg-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        padding: 12px 16px;
+        border-bottom: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+
+        .lg-toolbar input, .lg-toolbar select {
+            padding: 8px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 13.5px;
+            background: #fff;
+            font-family: inherit;
+        }
+
+        .lg-toolbar input {
+            flex: 1;
+            min-width: 200px;
+        }
+
+    .lg-count {
+        font-size: 12.5px;
+        color: #64748b;
+    }
+
+    .table-scroll {
+        overflow-x: auto;
+    }
+
+    table.lg-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+    }
+
+    .lg-table th {
+        text-align: left;
+        font-size: 11.5px;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: #64748b;
+        padding: 10px 16px;
+        border-bottom: 1px solid #e2e8f0;
+        white-space: nowrap;
+    }
+
+    .lg-table td {
+        padding: 12px 16px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+    }
+
+    .lg-table tr:hover td {
+        background: #fafcff;
+    }
+
+    .lg-name {
+        font-weight: 600;
+        color: #0f172a;
+    }
+
+    .lg-user {
+        font-size: 12px;
+        color: #64748b;
+    }
+
+    .role {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 700;
+        border-radius: 999px;
+        padding: 3px 10px;
+        background: #eef2f7;
+        color: #334155;
+    }
+
+        .role.Admin {
+            background: #ede9fe;
+            color: #5b21b6;
+        }
+
+        .role.Executive {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .role.Manager {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .role.LLC {
+            background: #ffedd5;
+            color: #9a3412;
+        }
+
+        .role.Specialist {
+            background: #ccfbf1;
+            color: #115e59;
+        }
+
+    .own-tag {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 2px 8px;
+        background: #fef3c7;
+        color: #92400e;
+        margin-left: 4px;
+    }
+
+    .can-see {
+        color: #334155;
+        max-width: 360px;
+    }
+
+    .muted {
+        color: #94a3b8;
+        font-size: 12.5px;
+    }
+
+    .row-actions {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+        flex-wrap: nowrap;
+        white-space: nowrap;
+    }
+
+    .lg-table td.col-actions {
+        width: 1%;
+        white-space: nowrap;
+    }
+
+    .lg-table td.col-role {
+        white-space: nowrap;
+    }
+
+    .row-actions form {
+        margin: 0;
+    }
+
+    .act {
+        display: inline-block;
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        color: #1b3f6e;
+        border-radius: 7px;
+        padding: 5px 11px;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        text-decoration: none;
+        font-family: inherit;
+        line-height: 1.4;
+    }
+
+        .act:hover {
+            background: #f1f5f9;
+            text-decoration: none;
+        }
+
+        .act.danger {
+            color: #b91c1c;
+            border-color: #fecaca;
+        }
+
+            .act.danger:hover {
+                background: #fef2f2;
+            }
+
+    .lg-empty {
+        padding: 28px;
+        text-align: center;
+        color: #64748b;
+    }
+
+    @@media (max-width: 760px) {
+        .lg-table thead {
+            display: none;
+        }
+
+        .lg-table tr {
+            display: block;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 10px 4px;
+        }
+
+        .lg-table td {
+            display: block;
+            border: none;
+            padding: 4px 12px;
+        }
+
+        .row-actions {
+            justify-content: flex-start;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+
+        .lg-table td.col-actions {
+            width: auto;
+        }
+    }
+</style>
+
+<div class="lg-wrap">
+    <div class="lg-head">
+        <div>
+            <h2>Logins</h2>
+            <p class="lg-sub">Everyone who can sign in to the dashboard, their role and what they can see. Edit someone to change their role, linked employee, department or access, or to reset their password.</p>
+        </div>
+        <div class="lg-actions">
+            <a class="btn-ghost-sm" href="@Url.Action("Users", "Account")">Access matrix</a>
+            <a class="btn-primary-sm" href="@Url.Action("CreateAdmin", "Account")">+ Create user</a>
+        </div>
+    </div>
+
+    @if (newPassword != null)
+    {
+        <div class="cred-panel">
+            <strong>Sign-in details for @newUser</strong> &mdash; give these to them privately. The password is shown <strong>only this once</strong>; they can change it under Change Password.
+            <div class="cred-row">
+                <span>Username <span class="cred-code">@newUser</span></span>
+                <span>Password <span class="cred-code" id="credPassword">@newPassword</span></span>
+                <button type="button" class="act" id="copyCredBtn" data-user="@newUser">Copy both</button>
+            </div>
+        </div>
+    }
+
+    <div class="lg-card">
+        <div class="lg-toolbar">
+            <input type="search" id="lgSearch" placeholder="Search by name, username or department" aria-label="Search logins" />
+            <select id="lgRole" aria-label="Filter by role">
+                <option value="">All roles</option>
+                @foreach (var r in AppRoles.All)
+                {
+                    <option value="@r">@r</option>
+                }
+            </select>
+            <span class="lg-count" id="lgCount">@users.Count logins</span>
+        </div>
+        <div class="table-scroll">
+            <table class="lg-table">
+                <thead>
+                    <tr>
+                        <th>Person</th>
+                        <th>Role</th>
+                        <th>Department</th>
+                        <th>Can see</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in users)
+                    {
+                        bool isMe = string.Equals(u.Username, currentUser, StringComparison.OrdinalIgnoreCase);
+                        string who = u.EmployeeName ?? u.Username;
+                        string search = (who + " " + u.Username + " " + (u.HomeDepartmentName ?? "") + " " + (u.Role ?? "")).ToLowerInvariant();
+                        <tr class="lg-row" data-search="@search" data-role="@(u.Role ?? "")">
+                            <td>
+                                <div class="lg-name">@who@(isMe ? " (you)" : "")</div>
+                                <div class="lg-user">login: @u.Username@(u.EmployeeId.HasValue ? "" : " \u00b7 not linked to an employee")</div>
+                            </td>
+                            <td class="col-role">
+                                @if (u.Role == null)
+                                {
+                                    <span class="role">No role</span>
+                                }
+                                else
+                                {
+                                    <span class="role @u.Role">@u.Role</span>
+                                }
+                                @if (AppRoles.UsesDepartmentAccess(u.Role) && u.CustomAccess)
+                                {
+                                    <span class="own-tag" title="Has their own access instead of the department default">own access</span>
+                                }
+                            </td>
+                            <td>
+                                @if (u.HomeDepartmentName == null)
+                                {
+                                    <span class="muted">&mdash;</span>
+                                }
+                                else
+                                {
+                                    @u.HomeDepartmentName
+                                }
+                            </td>
+                            <td class="can-see">@u.CanSee</td>
+                            <td class="col-actions">
+                                <div class="row-actions">
+                                    <a class="act" href="@Url.Action("EditUser", "Account", new { username = u.Username })">Edit</a>
+                                    @using (Html.BeginForm("ResetPassword", "Account", FormMethod.Post, new { data_confirm = "Set a new password for " + who + "? Their current password will stop working.", data_confirm_title = "Reset password?", data_confirm_ok = "Reset password", data_confirm_style = "go", data_busy = "Resetting\u2026" }))
+                                    {
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="username" value="@u.Username" />
+                                        <button type="submit" class="act">Reset password</button>
+                                    }
+                                    @if (!isMe)
+                                    {
+                                        using (Html.BeginForm("DeleteUser", "Account", FormMethod.Post, new { data_confirm = "Delete the login for " + who + "? They won't be able to sign in any more.", data_confirm_title = "Delete login?", data_confirm_ok = "Delete", data_busy = "Deleting\u2026" }))
+                                        {
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="username" value="@u.Username" />
+                                            <button type="submit" class="act danger">Delete</button>
+                                        }
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="lg-empty" id="lgEmpty" hidden>No logins match that search.</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var search = document.getElementById('lgSearch');
+        var role = document.getElementById('lgRole');
+        var rows = Array.prototype.slice.call(document.querySelectorAll('.lg-row'));
+        var count = document.getElementById('lgCount');
+        var empty = document.getElementById('lgEmpty');
+
+        function apply() {
+            var q = search.value.trim().toLowerCase();
+            var r = role.value;
+            var shown = 0;
+            rows.forEach(function (row) {
+                var ok = (!q || row.getAttribute('data-search').indexOf(q) !== -1) && (!r || row.getAttribute('data-role') === r);
+                row.style.display = ok ? '' : 'none';
+                if (ok) shown++;
+            });
+            count.textContent = shown + (shown === 1 ? ' login' : ' logins');
+            if (shown === 0) empty.removeAttribute('hidden'); else empty.setAttribute('hidden', '');
+        }
+        search.addEventListener('input', apply);
+        role.addEventListener('change', apply);
+
+        var copyBtn = document.getElementById('copyCredBtn');
+        if (copyBtn) {
+            copyBtn.addEventListener('click', function () {
+                var text = 'Username: ' + copyBtn.getAttribute('data-user') + '\nPassword: ' + document.getElementById('credPassword').textContent.trim();
+                function done() {
+                    copyBtn.textContent = 'Copied';
+                    if (window.fassetToast) window.fassetToast('Sign-in details copied.', 'ok');
+                    setTimeout(function () { copyBtn.textContent = 'Copy both'; }, 1500);
+                }
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(text).then(done);
+                } else {
+                    var t = document.createElement('textarea');
+                    t.value = text; document.body.appendChild(t); t.select();
+                    try { document.execCommand('copy'); done(); } catch (e) { }
+                    document.body.removeChild(t);
+                }
+            });
+        }
+    })();
+</script>
+
+@Html.Partial("_Toast")

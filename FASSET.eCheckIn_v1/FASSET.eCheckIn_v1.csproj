@@ -123,6 +123,7 @@
     <Compile Include="App_Start\FilterConfig.cs" />
     <Compile Include="App_Start\RouteConfig.cs" />
     <Compile Include="Controllers\EmployeesController.cs" />
+    <Compile Include="Controllers\EventsController.cs" />
     <Compile Include="Controllers\HomeController.cs" />
     <Compile Include="Controllers\QRCodeController.cs" />
     <Compile Include="Controllers\RegistrationController.cs" />
@@ -132,12 +133,14 @@
     <Compile Include="Controllers\Staff_GuestController.cs" />
     <Compile Include="Data_Access_Layer\AccountController.cs" />
     <Compile Include="Data_Access_Layer\dal.cs" />
+    <Compile Include="Data_Access_Layer\EventsDal.cs" />
     <Compile Include="Global.asax.cs">
       <DependentUpon>Global.asax</DependentUpon>
     </Compile>
     <Compile Include="Models\DayRosterRowInput.cs" />
     <Compile Include="Models\EmployeeDetail.cs" />
     <Compile Include="Models\EmployeeOption.cs" />
+    <Compile Include="Models\EventModels.cs" />
     <Compile Include="Models\Guest_StaffModel.cs" />
     <Compile Include="Models\QRCodeModel.cs" />
     <Compile Include="Models\RegistrationModel.cs" />
@@ -148,6 +151,8 @@
     <Compile Include="Models\ScheduleModel.cs" />
     <Compile Include="NoCacheAttribute.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Views\Registration\Services\EventFormValidator.cs" />
+    <Compile Include="Views\Registration\Services\OfflineEventQueue.cs" />
     <Compile Include="Views\Registration\Services\ReferenceDataCache.cs" />
     <Compile Include="Views\Registration\Services\OfflineSyncService.cs" />
     <Compile Include="Views\Registration\Services\OfflineCheckInQueue.cs" />
@@ -223,6 +228,7 @@
     <Content Include="Content\Fasset Logo %28Blue%29.pdf" />
     <Content Include="Content\Fasset CI.pdf" />
     <Content Include="Content\Fasset Logo %28White%29.pdf" />
+    <Content Include="Views\Shared\_Toast.cshtml" />
     <None Include="Scripts\jquery-3.7.1.intellisense.js" />
     <Content Include="Scripts\jquery-3.7.1.js" />
     <Content Include="Scripts\jquery-3.7.1.min.js" />
@@ -261,7 +267,7 @@
     <Content Include="Views\Shared\_LayoutBare.cshtml" />
     <Content Include="Views\Schedule\Calendar.cshtml" />
     <Content Include="Views\Schedule\Edit.cshtml" />
-    <Content Include="Views\Account\Login.cshtml" />
+    <Content Include="Views\Account\Logins.cshtml" />
     <Content Include="Views\Account\CreateAdmin.cshtml" />
     <Content Include="Views\Shared\_LayoutMain.cshtml" />
     <Content Include="Views\Reports\Office.cshtml" />
@@ -270,6 +276,26 @@
     <Content Include="Views\Settings\Index.cshtml" />
     <Content Include="Views\Reports\AttendanceDetail.cshtml" />
     <Content Include="Views\Employees\History.cshtml" />
+    <Content Include="Views\Account\ChangePassword.cshtml" />
+    <Content Include="Views\Account\Users.cshtml" />
+    <Content Include="Views\Account\EditUser.cshtml" />
+    <Content Include="Views\Shared\_SearchableSelect.cshtml" />
+    <Content Include="Views\Shared\_IdleSignOut.cshtml" />
+    <Content Include="Views\Account\Login.cshtml" />
+    <Content Include="Views\Shared\_PasswordEye.cshtml" />
+    <Content Include="Views\Events\Welcome.cshtml" />
+    <Content Include="Views\Events\Thanks.cshtml" />
+    <Content Include="Views\Events\_PublicBrand.cshtml" />
+    <Content Include="Views\Events\_PublicHead.cshtml" />
+    <Content Include="Views\Events\Closed.cshtml" />
+    <Content Include="Views\Events\Edit.cshtml" />
+    <Content Include="Views\Events\Index.cshtml" />
+    <Content Include="Views\Events\Manage.cshtml" />
+    <Content Include="Views\Events\Register.cshtml" />
+    <Content Include="Views\Events\Responses.cshtml" />
+    <Content Include="Views\Events\_EventMeta.cshtml" />
+    <Content Include="Views\Events\_EventStyles.cshtml" />
+    <Content Include="Views\Shared\_AdminShell.cshtml" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="App_Data\" />

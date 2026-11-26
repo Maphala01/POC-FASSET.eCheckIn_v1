@@ -1,0 +1,408 @@
+﻿@using FASSET.eCheckIn_v1.Models
+@model List<EventModel>
+@{
+    Layout = "~/Views/Shared/_AdminShell.cshtml";
+    ViewBag.Title = "Events";
+    ViewBag.ShellTitle = "Events";
+    DateTime now = ViewBag.Now;
+    DateTime? cacheSavedAt = ViewBag.CacheSavedAt as DateTime?;
+    int cacheCount = (int)(ViewBag.CacheCount ?? 0);
+}
+<style>
+    .evm-wrap {
+        max-width: 1150px;
+        margin: 0 auto;
+    }
+
+    .evm-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+
+        .evm-head h2 {
+            margin: 0 0 4px;
+        }
+
+    .evm-sub {
+        color: #64748b;
+        font-size: 13.5px;
+        margin: 0;
+        max-width: 660px;
+    }
+
+    .btn-primary-sm, .btn-ghost-sm {
+        display: inline-block;
+        padding: 9px 16px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 13.5px;
+        text-decoration: none;
+        cursor: pointer;
+        border: 1px solid transparent;
+        line-height: 1.2;
+        font-family: inherit;
+    }
+
+    .btn-primary-sm {
+        background: #1b3f6e;
+        color: #fff;
+    }
+
+        .btn-primary-sm:hover {
+            background: #14304f;
+            color: #fff;
+            text-decoration: none;
+        }
+
+    .btn-ghost-sm {
+        background: #fff;
+        color: #1b3f6e;
+        border-color: #cbd5e1;
+    }
+
+        .btn-ghost-sm:hover {
+            background: #f1f5f9;
+            text-decoration: none;
+        }
+
+    .evm-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    .table-scroll {
+        overflow-x: auto;
+    }
+
+    table.evm-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+    }
+
+    .evm-table th {
+        text-align: left;
+        font-size: 11.5px;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: #64748b;
+        padding: 10px 16px;
+        border-bottom: 1px solid #e2e8f0;
+        white-space: nowrap;
+    }
+
+    .evm-table td {
+        padding: 12px 16px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+    }
+
+    .evm-table tr:hover td {
+        background: #fafcff;
+    }
+
+    .evm-title {
+        font-weight: 600;
+        color: #0f172a;
+    }
+
+    .evm-venue {
+        font-size: 12px;
+        color: #64748b;
+    }
+
+    .status {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 700;
+        border-radius: 999px;
+        padding: 3px 10px;
+        white-space: nowrap;
+    }
+
+        .status.Open {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .status.Opens-later {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .status.Closed {
+            background: #f1f5f9;
+            color: #475569;
+        }
+
+        .status.Off {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+    .count {
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .row-actions {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+        flex-wrap: nowrap;
+        white-space: nowrap;
+    }
+
+        .row-actions form {
+            margin: 0;
+        }
+
+    .act {
+        display: inline-block;
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        color: #1b3f6e;
+        border-radius: 7px;
+        padding: 5px 11px;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        text-decoration: none;
+        font-family: inherit;
+        line-height: 1.4;
+    }
+
+        .act:hover {
+            background: #f1f5f9;
+            text-decoration: none;
+        }
+
+        .act.danger {
+            color: #b91c1c;
+            border-color: #fecaca;
+        }
+
+            .act.danger:hover {
+                background: #fef2f2;
+            }
+
+        .act.go {
+            color: #166534;
+            border-color: #bbf7d0;
+        }
+
+    .evm-empty {
+        padding: 40px 20px;
+        text-align: center;
+        color: #475569;
+    }
+
+        .evm-empty h3 {
+            font-size: 17px;
+            margin: 0 0 6px;
+            color: #0f172a;
+        }
+
+        .evm-empty p {
+            margin: 0 0 16px;
+            font-size: 13.5px;
+        }
+
+    .evm-note {
+        padding: 12px 18px;
+        border-bottom: 1px solid #e2e8f0;
+        background: #f8fafc;
+        font-size: 12.5px;
+        color: #64748b;
+    }
+
+    td.col-actions {
+        width: 1%;
+        white-space: nowrap;
+    }
+
+    .offline-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 14px;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 12px 16px;
+        margin-top: 14px;
+        font-size: 13px;
+        color: #475569;
+    }
+
+        .offline-bar .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #16a34a;
+            flex: 0 0 auto;
+        }
+
+            .offline-bar .dot.none {
+                background: #f59e0b;
+            }
+
+        .offline-bar .txt {
+            flex: 1;
+            min-width: 240px;
+            line-height: 1.45;
+        }
+
+        .offline-bar form {
+            margin: 0;
+        }
+
+    @@media (max-width: 820px) {
+        .evm-table thead {
+            display: none;
+        }
+
+        .evm-table tr {
+            display: block;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 10px 4px;
+        }
+
+        .evm-table td {
+            display: block;
+            border: none;
+            padding: 4px 12px;
+        }
+
+        .row-actions {
+            justify-content: flex-start;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+
+        td.col-actions {
+            width: auto;
+        }
+    }
+</style>
+
+<div class="evm-wrap">
+    <div class="evm-head">
+        <div>
+            <h2>Events</h2>
+            <p class="evm-sub">Digital registers for workshops, sessions and visits. Attendees scan the QR code, choose <strong>Events</strong>, and see every event that's switched on and inside its register times.</p>
+        </div>
+        <a class="btn-primary-sm" href="@Url.Action("Create", "Events")">+ New event</a>
+    </div>
+
+    <div class="evm-card">
+        @if (Model.Count == 0)
+        {
+            <div class="evm-empty">
+                <h3>Create your first event</h3>
+                <p>Give it a name and times, build the form, and it shows up for attendees straight away.</p>
+                <a class="btn-primary-sm" href="@Url.Action("Create", "Events")">+ New event</a>
+            </div>
+        }
+        else
+        {
+            <div class="evm-note">The register is open while an event is <strong>on</strong> and between its open and close times.</div>
+            <div class="table-scroll">
+                <table class="evm-table">
+                    <thead>
+                        <tr>
+                            <th>Event</th>
+                            <th>Register open</th>
+                            <th>Status</th>
+                            <th>Registered</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var e in Model)
+                        {
+                            string status = e.StatusAt(now);
+                            <tr>
+                                <td>
+                                    <div class="evm-title">@e.Title</div>
+                                    @if (!string.IsNullOrWhiteSpace(e.Venue))
+                                    {
+                                        <div class="evm-venue">@e.Venue</div>
+                                    }
+                                </td>
+                                <td style="white-space:nowrap;">
+                                    @e.StartsAt.ToString("d MMM yyyy HH:mm")<br />
+                                    <span class="evm-venue">to @e.EndsAt.ToString(e.EndsAt.Date == e.StartsAt.Date ? "HH:mm" : "d MMM yyyy HH:mm")</span>
+                                </td>
+                                <td><span class="status @status.Replace(" ", "-")">@status</span></td>
+                                <td><a class="count" href="@Url.Action("Responses", "Events", new { id = e.Id })">@e.RegistrationCount</a></td>
+                                <td class="col-actions">
+                                    <div class="row-actions">
+                                        <a class="act" href="@Url.Action("Edit", "Events", new { id = e.Id })">Edit form</a>
+                                        <a class="act" href="@Url.Action("Responses", "Events", new { id = e.Id })">Responses</a>
+                                        <a class="act" href="@Url.Action("Register", "Events", new { id = e.Id, preview = true })" target="_blank" rel="noopener">Preview</a>
+                                        @using (Html.BeginForm("SetActive", "Events", FormMethod.Post, new { data_busy = "Saving\u2026" }))
+                                        {
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@e.Id" />
+                                            <input type="hidden" name="isActive" value="@(e.IsActive ? "false" : "true")" />
+                                            <button type="submit" class="act @(e.IsActive ? "" : "go")">@(e.IsActive ? "Switch off" : "Switch on")</button>
+                                        }
+                                        @using (Html.BeginForm("Copy", "Events", FormMethod.Post, new { data_busy = "Copying\u2026" }))
+                                        {
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@e.Id" />
+                                            <button type="submit" class="act" title="Make a duplicate of this event and its form, switched off, so you can reuse the questions">Duplicate</button>
+                                        }
+                                        @using (Html.BeginForm("Delete", "Events", FormMethod.Post, new
+                                        {
+                                            data_confirm = "Delete '" + e.Title + "'? It disappears for attendees and from this list."
+                                                + (e.RegistrationCount > 0 ? " Its " + e.RegistrationCount + " registrations stay in the database but won't be shown here. Export them first if you need them." : ""),
+                                            data_confirm_title = "Delete event?",
+                                            data_confirm_ok = "Delete",
+                                            data_busy = "Deleting\u2026"
+                                        }))
+                                        {
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@e.Id" />
+                                            <button type="submit" class="act danger">Delete</button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <div class="offline-bar">
+        <span class="dot @(cacheSavedAt.HasValue ? "" : "none")" aria-hidden="true"></span>
+        <span class="txt">
+            @if (cacheSavedAt.HasValue)
+            {
+                <text><strong>Offline copy:</strong> @cacheCount @(cacheCount == 1 ? "active event" : "active events"), updated @cacheSavedAt.Value.ToString("d MMM HH:mm").
+                If the database goes down, attendees still see these forms and their registrations are queued until it's back. It updates automatically whenever you change an event.</text>
+            }
+            else
+            {
+                <text><strong>No offline copy yet.</strong> It's written automatically when you save an event, or press the button now.</text>
+            }
+        </span>
+        @using (Html.BeginForm("RefreshOffline", "Events", FormMethod.Post, new { data_busy = "Updating\u2026" }))
+        {
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn-ghost-sm">Update offline copy</button>
+        }
+    </div>
+</div>
+
+@Html.Partial("_Toast")

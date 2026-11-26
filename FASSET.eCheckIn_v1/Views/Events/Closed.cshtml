@@ -1,0 +1,19 @@
+﻿@model FASSET.eCheckIn_v1.Models.EventModel
+@{
+    ViewBag.Title = Model.Title;
+    var now = FASSET.eCheckIn_v1.Data_Access_Layer.EventsDal.SastNow();
+    string message = !Model.IsActive ? "This register isn't open at the moment."
+        : now < Model.StartsAt ? "This register opens on " + Model.StartsAt.ToString("dddd d MMMM 'at' HH:mm") + "."
+        : "This register closed on " + Model.EndsAt.ToString("dddd d MMMM 'at' HH:mm") + ".";
+}
+@section head {
+    @Html.Partial("_EventStyles")
+}
+
+<div class="evp">
+    <a class="evp-back" href="@Url.Action("Index", "Events")">&larr; All events</a>
+    <h1 class="ev-h1">@Model.Title</h1>
+    @Html.Partial("_EventMeta", Model)
+    <p class="ev-sub" style="margin:16px 0 18px;">@message If you think this is a mistake, please speak to the organiser.</p>
+    <a class="ev-btn" href="@Url.Action("Index", "Events")">See open events</a>
+</div>

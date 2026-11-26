@@ -1,0 +1,791 @@
+﻿@using FASSET.eCheckIn_v1.Models
+@model EventModel
+@{
+    Layout = "~/Views/Shared/_AdminShell.cshtml";
+    ViewBag.Title = "Responses - " + Model.Title;
+    ViewBag.ShellTitle = "Event responses";
+    var columns = (List<EventFieldModel>)ViewBag.Columns;
+    var rows = (List<EventRegistrationRow>)ViewBag.Registrations;
+    DateTime now = ViewBag.Now;
+    int pendingOffline = (int)(ViewBag.PendingOffline ?? 0);
+    string status = Model.StatusAt(now);
+    const string sep = FASSET.eCheckIn_v1.Services.EventFormValidator.MultiSeparator;
+
+    // A coloured breakdown for each choice field (radio / dropdown / toggle /
+    // checkboxes), newest answers counted.
+    var breakdowns = new List<Tuple<string, List<KeyValuePair<string, int>>>>();
+    foreach (var c in columns.Where(x => !x.IsDeleted && (EventFieldTypes.HasOptions(x.FieldType) || x.FieldType == EventFieldTypes.Toggle)))
+    {
+        var options = c.FieldType == EventFieldTypes.Toggle ? new List<string> { "Yes", "No" } : c.OptionList;
+        var counts = options.Select(o => new KeyValuePair<string, int>(o, rows.Count(r =>
+        {
+            string v;
+            if (!r.Values.TryGetValue(c.Id, out v) || v == null) return false;
+            return c.FieldType == EventFieldTypes.Checkboxes ? v.Split(new[] { sep }, StringSplitOptions.None).Contains(o) : v == o;
+        })))
+        .Where(kv => kv.Value > 0 || options.Count <= 8)   // drop always-zero options once the list is long
+        .OrderByDescending(kv => kv.Value)
+        .ToList();
+        breakdowns.Add(Tuple.Create(c.Label, counts));
+    }
+    string[] barColors = { "#1b3f6e", "#0e7490", "#16a34a", "#b45309", "#7c3aed", "#be123c", "#0891b2", "#4d7c0f" };
+}
+@helper Bars(List<KeyValuePair<string, int>> items, string[] colors)
+{
+    int total = Math.Max(1, items.Sum(x => x.Value));
+    for (int i = 0; i < items.Count; i++)
+    {
+        var kv = items[i];
+        string color = colors[i % colors.Length];
+        <div class="bar">
+            <div class="bar-top"><span class="bar-name" title="@kv.Key">@kv.Key</span><span class="bar-num">@kv.Value</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:@(Math.Round(100.0 * kv.Value / total))%; background:@color;"></div></div>
+        </div>
+    }
+}
+@section styles {
+    <style>
+        .rs-crumbs {
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        .rs-top {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+            .rs-top h2 {
+                margin: 0 0 4px;
+                font-size: 22px;
+            }
+
+        .rs-sub {
+            color: #64748b;
+            font-size: 13.5px;
+            margin: 0;
+        }
+
+        .rs-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn-primary-sm, .btn-ghost-sm {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 13.5px;
+            text-decoration: none;
+            cursor: pointer;
+            border: 1px solid transparent;
+            line-height: 1.2;
+            font-family: inherit;
+        }
+
+        .btn-primary-sm {
+            background: #1b3f6e;
+            color: #fff;
+        }
+
+            .btn-primary-sm:hover {
+                background: #14304f;
+                color: #fff;
+                text-decoration: none;
+            }
+
+        .btn-ghost-sm {
+            background: #fff;
+            color: #1b3f6e;
+            border-color: #cbd5e1;
+        }
+
+            .btn-ghost-sm:hover {
+                background: #f1f5f9;
+                text-decoration: none;
+            }
+
+        .btn-primary-sm svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .status {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 700;
+            border-radius: 999px;
+            padding: 3px 10px;
+            vertical-align: 2px;
+            margin-left: 6px;
+        }
+
+            .status.Open {
+                background: #dcfce7;
+                color: #166534;
+            }
+
+            .status.Opens-later {
+                background: #dbeafe;
+                color: #1e40af;
+            }
+
+            .status.Closed {
+                background: #f1f5f9;
+                color: #475569;
+            }
+
+            .status.Off {
+                background: #fef3c7;
+                color: #92400e;
+            }
+
+        .rs-pending {
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 13.5px;
+            margin-bottom: 14px;
+        }
+
+        .rs-kpis {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+            gap: 14px;
+            margin-bottom: 16px;
+        }
+
+        .kpi {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 16px 18px;
+            min-width: 0;
+        }
+
+        .kpi-total {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .kpi-label {
+            font-size: 12px;
+            color: #64748b;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            margin-bottom: 10px;
+        }
+
+        .kpi-value {
+            font-size: 34px;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1;
+        }
+
+        .kpi-total .kpi-sub {
+            font-size: 12.5px;
+            color: #94a3b8;
+            margin-top: 6px;
+        }
+
+        .kpi-bars {
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+        }
+
+        .kpi-bars-fixed {
+        }
+
+        .kpi-viewmore {
+            margin-top: 12px;
+            background: none;
+            border: none;
+            color: #1b3f6e;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+            padding: 2px 0;
+        }
+
+            .kpi-viewmore:hover {
+                text-decoration: underline;
+            }
+
+        .bk-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 320000;
+            background: rgba(15,23,42,.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+            .bk-modal[hidden] {
+                display: none;
+            }
+
+        .bk-dialog {
+            background: #fff;
+            border-radius: 14px;
+            width: 440px;
+            max-width: 100%;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 24px 60px rgba(15,23,42,.35);
+            overflow: hidden;
+        }
+
+        .bk-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 18px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .bk-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .bk-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            line-height: 1;
+            color: #94a3b8;
+            cursor: pointer;
+            padding: 0 4px;
+        }
+
+            .bk-close:hover {
+                color: #0f172a;
+            }
+
+        .bk-body {
+            padding: 16px 18px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+        }
+
+        .bar {
+        }
+
+        .bar-top {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+
+        .bar-name {
+            color: #334155;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .bar-num {
+            font-weight: 700;
+            color: #0f172a;
+            flex: 0 0 auto;
+        }
+
+        .bar-track {
+            height: 8px;
+            border-radius: 999px;
+            background: #eef2f7;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            min-width: 3px;
+            transition: width .4s ease;
+        }
+
+        .kpi-more {
+            font-size: 12.5px;
+            color: #64748b;
+            margin-top: 10px;
+        }
+
+        .rs-card {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .rs-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            padding: 12px 16px;
+            border-bottom: 1px solid #e2e8f0;
+            background: #f8fafc;
+        }
+
+            .rs-toolbar input {
+                flex: 1;
+                min-width: 180px;
+                padding: 9px 12px;
+                border: 1px solid #cbd5e1;
+                border-radius: 8px;
+                font-size: 13.5px;
+                font-family: inherit;
+            }
+
+        .rs-count {
+            font-size: 12.5px;
+            color: #64748b;
+            white-space: nowrap;
+        }
+
+        .table-scroll {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        table.rs-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .rs-table th {
+            text-align: left;
+            font-size: 11.5px;
+            text-transform: uppercase;
+            letter-spacing: .03em;
+            color: #64748b;
+            padding: 11px 12px;
+            border-bottom: 1px solid #e2e8f0;
+            white-space: nowrap;
+            background: #fff;
+        }
+
+            .rs-table th.removed {
+                color: #b45309;
+            }
+
+        .rs-table td {
+            padding: 11px 12px;
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: top;
+        }
+
+            .rs-table td.val {
+                max-width: 320px;
+                overflow-wrap: anywhere;
+            }
+
+        .rs-table tr:hover td {
+            background: #fafcff;
+        }
+
+        .rs-table td.when {
+            white-space: nowrap;
+            color: #475569;
+        }
+
+        .rs-table td.num {
+            color: #94a3b8;
+            width: 1%;
+        }
+
+        .rs-table td.loc {
+            white-space: nowrap;
+        }
+
+        .rs-table td.actions {
+            width: 1%;
+            white-space: nowrap;
+            text-align: right;
+        }
+
+        .muted {
+            color: #cbd5e1;
+        }
+
+        .del-btn {
+            display: inline-block;
+            background: #fff;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            border-radius: 7px;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+            white-space: nowrap;
+        }
+
+            .del-btn:hover {
+                background: #fef2f2;
+            }
+
+        .rs-empty {
+            padding: 44px 20px;
+            text-align: center;
+            color: #64748b;
+            font-size: 14px;
+        }
+
+            .rs-empty strong {
+                display: block;
+                color: #0f172a;
+                font-size: 16px;
+                margin-bottom: 4px;
+            }
+
+        .rs-pager {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 16px;
+            border-top: 1px solid #e2e8f0;
+            font-size: 13px;
+            color: #475569;
+            flex-wrap: wrap;
+        }
+
+            .rs-pager .pager-btns {
+                display: flex;
+                gap: 8px;
+            }
+
+        .pager-btn {
+            border: 1px solid #cbd5e1;
+            background: #fff;
+            color: #1b3f6e;
+            border-radius: 7px;
+            padding: 6px 13px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+            .pager-btn:hover:not(:disabled) {
+                background: #f1f5f9;
+            }
+
+            .pager-btn:disabled {
+                opacity: .45;
+                cursor: default;
+            }
+
+        .rs-noresults {
+            display: none;
+            padding: 26px;
+            text-align: center;
+            color: #64748b;
+        }
+
+        @@media (max-width: 760px) {
+            .rs-table thead {
+                display: none;
+            }
+
+            .rs-table tr {
+                display: block;
+                border-bottom: 8px solid #f1f5f9;
+                padding: 8px 2px 10px;
+            }
+
+            .rs-table td {
+                display: flex;
+                justify-content: space-between;
+                gap: 14px;
+                border: none;
+                padding: 5px 12px;
+                text-align: right;
+            }
+
+                .rs-table td.num {
+                    display: none;
+                }
+
+                .rs-table td::before {
+                    content: attr(data-label);
+                    font-weight: 700;
+                    color: #64748b;
+                    font-size: 11.5px;
+                    text-transform: uppercase;
+                    letter-spacing: .03em;
+                    text-align: left;
+                    flex: 0 0 42%;
+                }
+
+                .rs-table td.when, .rs-table td.val, .rs-table td.loc {
+                    white-space: normal;
+                }
+
+                .rs-table td.actions {
+                    width: auto;
+                    text-align: left;
+                }
+
+                    .rs-table td.actions::before {
+                        content: "";
+                    }
+        }
+    </style>
+}
+
+<div class="rs-crumbs"><a href="@Url.Action("Manage", "Events")">&larr; All events</a></div>
+<div class="rs-top">
+    <div>
+        <h2>@Model.Title <span class="status @status.Replace(" ", "-")">@status</span></h2>
+        <p class="rs-sub">
+            Register @Model.StartsAt.ToString("d MMM yyyy HH:mm") to @Model.EndsAt.ToString(Model.EndsAt.Date == Model.StartsAt.Date ? "HH:mm" : "d MMM yyyy HH:mm")
+            @if (!string.IsNullOrWhiteSpace(Model.Venue))
+            {
+                @:&middot; @Model.Venue
+            }
+        </p>
+    </div>
+    <div class="rs-actions">
+        <a class="btn-ghost-sm" href="@Url.Action("Edit", "Events", new { id = Model.Id })">Edit form</a>
+        <a class="btn-primary-sm" href="@Url.Action("Export", "Events", new { id = Model.Id })">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+            Export for Excel
+        </a>
+    </div>
+</div>
+
+@if (pendingOffline > 0)
+{
+    <div class="rs-pending">
+        <strong>@pendingOffline</strong> @(pendingOffline == 1 ? "registration was" : "registrations were") made while the database was unreachable.
+        They're saved on the server and appear here automatically once they sync (usually within a couple of minutes).
+    </div>
+}
+
+<div class="rs-kpis">
+    <div class="kpi kpi-total">
+        <div class="kpi-label">Registered</div>
+        <div class="kpi-value">@rows.Count</div>
+        @if (Model.RequireLocation)
+        {
+            <div class="kpi-sub">@rows.Count(r => r.Latitude.HasValue) shared their location</div>
+        }
+    </div>
+    @for (int bi = 0; bi < Math.Min(breakdowns.Count, 5); bi++)
+    {
+        var b = breakdowns[bi];
+        var top = b.Item2.Take(3).ToList();
+        int more = b.Item2.Count - top.Count;
+        <div class="kpi">
+            <div class="kpi-label">@b.Item1</div>
+            <div class="kpi-bars kpi-bars-fixed">
+                @Bars(top, barColors)
+            </div>
+            @if (more > 0)
+            {
+                <button type="button" class="kpi-viewmore" data-modal="bk-@bi">View all @b.Item2.Count &rarr;</button>
+            }
+        </div>
+    }
+</div>
+
+@for (int bi = 0; bi < Math.Min(breakdowns.Count, 5); bi++)
+{
+    var b = breakdowns[bi];
+    if (b.Item2.Count > 3)
+    {
+        <div class="bk-modal" id="bk-@bi" hidden>
+            <div class="bk-dialog" role="dialog" aria-modal="true" aria-label="@b.Item1 breakdown">
+                <div class="bk-head">
+                    <div class="bk-title">@b.Item1</div>
+                    <button type="button" class="bk-close" aria-label="Close" data-close="bk-@bi">&times;</button>
+                </div>
+                <div class="bk-body">
+                    @Bars(b.Item2, barColors)
+                </div>
+            </div>
+        </div>
+    }
+}
+
+<div class="rs-card">
+    @if (rows.Count == 0)
+    {
+        <div class="rs-empty">
+            <strong>No one has registered yet</strong>
+            @(status == "Open" ? "The register is open. New registrations appear here when you refresh the page." : "The register is " + status.ToLower() + ". Switch it on and check the times on the Edit form page.")
+        </div>
+    }
+    else
+    {
+        <div class="rs-toolbar">
+            <input type="search" id="rsSearch" placeholder="Search responses" aria-label="Search responses" />
+            <span class="rs-count" id="rsCount">@rows.Count responses</span>
+        </div>
+        <div class="table-scroll">
+            <table class="rs-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Submitted</th>
+                        @foreach (var c in columns)
+                        {
+                            <th class="@(c.IsDeleted ? "removed" : "")" title="@(c.IsDeleted ? "This field has been removed from the form" : "")">@c.Label@(c.IsDeleted ? " (removed)" : "")</th>
+                        }
+                        @if (Model.RequireLocation)
+                        {
+                            <th>Location</th>
+                        }
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (int i = 0; i < rows.Count; i++)
+                    {
+                        var r = rows[i];
+                        <tr class="rs-row">
+                            <td class="num">@(i + 1)</td>
+                            <td class="when" data-label="Submitted">@r.SubmittedAt.ToString("d MMM HH:mm")</td>
+                            @foreach (var c in columns)
+                            {
+                                string v;
+                                r.Values.TryGetValue(c.Id, out v);
+                                <td class="val" data-label="@c.Label">
+                                    @if (string.IsNullOrEmpty(v))
+                                    {
+                                        <span class="muted">&mdash;</span>
+                                    }
+                                    else
+                                    {
+                                        @v
+                                    }
+                                </td>
+                            }
+                            @if (Model.RequireLocation)
+                            {
+                                <td class="loc" data-label="Location">
+                                    @if (r.Latitude.HasValue && r.Longitude.HasValue)
+                                    {
+                                        string coords = r.Latitude.Value.ToString("0.00000", System.Globalization.CultureInfo.InvariantCulture) + ", " + r.Longitude.Value.ToString("0.00000", System.Globalization.CultureInfo.InvariantCulture);
+                                        <a href="https://www.google.com/maps?q=@coords" target="_blank" rel="noopener">@coords</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="muted">&mdash;</span>
+                                    }
+                                </td>
+                            }
+                            <td class="actions" data-label="">
+                                @using (Html.BeginForm("DeleteRegistration", "Events", FormMethod.Post, new
+                                {
+                                    data_confirm = "Delete response #" + (i + 1) + " (" + r.SubmittedAt.ToString("d MMM HH:mm") + ")? This can't be undone.",
+                                    data_confirm_title = "Delete response?",
+                                    data_confirm_ok = "Delete",
+                                    data_busy = "Deleting…"
+                                }))
+                                {
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@Model.Id" />
+                                    <input type="hidden" name="registrationId" value="@r.Id" />
+                                    <button type="submit" class="del-btn" title="Delete this response">Delete</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="rs-noresults" id="rsNoResults">No responses match that search.</div>
+        <div class="rs-pager" id="rsPager">
+            <span id="rsPageInfo"></span>
+            <div class="pager-btns">
+                <button type="button" class="pager-btn" id="rsPrev">Previous</button>
+                <button type="button" class="pager-btn" id="rsNext">Next</button>
+            </div>
+        </div>
+    }
+</div>
+
+<script>
+    (function () {
+        var search = document.getElementById('rsSearch');
+        if (!search) return;
+        var allRows = Array.prototype.slice.call(document.querySelectorAll('.rs-row'));
+        var count = document.getElementById('rsCount');
+        var noResults = document.getElementById('rsNoResults');
+        var pager = document.getElementById('rsPager');
+        var pageInfo = document.getElementById('rsPageInfo');
+        var prev = document.getElementById('rsPrev');
+        var next = document.getElementById('rsNext');
+        var PAGE = 20;
+        var page = 0, matches = allRows;
+
+        function apply() {
+            var q = search.value.trim().toLowerCase();
+            matches = q ? allRows.filter(function (r) { return r.textContent.toLowerCase().indexOf(q) !== -1; }) : allRows;
+            page = 0;
+            count.textContent = matches.length + (matches.length === 1 ? ' response' : ' responses') + (q ? ' found' : '');
+            render();
+        }
+        function render() {
+            var pages = Math.max(1, Math.ceil(matches.length / PAGE));
+            if (page >= pages) page = pages - 1;
+            var start = page * PAGE, end = start + PAGE;
+            allRows.forEach(function (r) { r.style.display = 'none'; });
+            matches.slice(start, end).forEach(function (r) { r.style.display = ''; });
+            noResults.style.display = matches.length === 0 ? 'block' : 'none';
+            pager.style.display = matches.length > 0 ? 'flex' : 'none';
+            pageInfo.textContent = matches.length ? ('Showing ' + (start + 1) + '–' + Math.min(end, matches.length) + ' of ' + matches.length) : '';
+            prev.disabled = page === 0;
+            next.disabled = page >= pages - 1;
+        }
+        search.addEventListener('input', apply);
+        prev.addEventListener('click', function () { if (page > 0) { page--; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+        next.addEventListener('click', function () { page++; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+        apply();
+
+        // Breakdown "View all" modals.
+        function openModal(id) { var m = document.getElementById(id); if (m) m.removeAttribute('hidden'); }
+        function closeModal(m) { if (m) m.setAttribute('hidden', ''); }
+        document.querySelectorAll('.kpi-viewmore').forEach(function (btn) {
+            btn.addEventListener('click', function () { openModal(btn.getAttribute('data-modal')); });
+        });
+        document.querySelectorAll('.bk-modal').forEach(function (m) {
+            m.addEventListener('mousedown', function (e) { if (e.target === m) closeModal(m); });
+            var x = m.querySelector('.bk-close');
+            if (x) x.addEventListener('click', function () { closeModal(m); });
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') document.querySelectorAll('.bk-modal:not([hidden])').forEach(closeModal);
+        });
+    })();
+</script>
+
+@Html.Partial("_Toast")

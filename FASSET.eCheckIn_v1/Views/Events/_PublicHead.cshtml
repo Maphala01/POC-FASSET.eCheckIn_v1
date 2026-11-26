@@ -1,0 +1,200 @@
+﻿@* Shared <head> content for the public event pages (phone-first, no site nav). *@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<link rel="icon" href="~/Content/download.ico" type="image/x-icon" />
+<style>
+    *, *::before, *::after {
+        box-sizing: border-box;
+    }
+
+    html, body {
+        margin: 0;
+        padding: 0;
+    }
+
+    html {
+        min-height: 100%;
+        /* On the root element so it covers the whole page on phones
+           (fixed backgrounds don't work reliably on iOS). */
+        background: #0b1f3a linear-gradient(160deg, #0b1f3a 0%, #1b3f6e 55%, #0e7490 100%) no-repeat;
+        background-size: 100% 100%;
+    }
+
+    body {
+        min-height: 100vh;
+        font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+        color: #0f172a;
+        -webkit-text-size-adjust: 100%;
+    }
+
+    a {
+        color: #1b3f6e;
+    }
+
+    .ev-shell {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 20px 16px 40px;
+    }
+
+    .ev-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #fff;
+        text-decoration: none;
+        margin: 4px 4px 18px;
+    }
+
+    .ev-brand-mark {
+        flex: 0 0 auto;
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        background: #38bdf8;
+        color: #0b1f3a;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 17px;
+    }
+
+    .ev-brand-text strong {
+        display: block;
+        font-size: 15px;
+        letter-spacing: .01em;
+    }
+
+    .ev-brand-text small {
+        display: block;
+        font-size: 12px;
+        color: #bfdbfe;
+    }
+
+    .ev-card {
+        background: #fff;
+        border-radius: 16px;
+        padding: 22px 20px;
+        box-shadow: 0 18px 40px rgba(2, 6, 23, .35);
+    }
+
+        .ev-card + .ev-card {
+            margin-top: 14px;
+        }
+
+    .ev-h1 {
+        font-size: 22px;
+        font-weight: 700;
+        margin: 0 0 6px;
+        line-height: 1.25;
+    }
+
+    .ev-sub {
+        font-size: 14px;
+        color: #475569;
+        margin: 0 0 18px;
+        line-height: 1.5;
+    }
+
+    .ev-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        font-size: 13px;
+        color: #475569;
+        margin: 0 0 6px;
+    }
+
+        .ev-meta span {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .ev-meta svg {
+            width: 15px;
+            height: 15px;
+            flex: 0 0 auto;
+            color: #1b3f6e;
+        }
+
+    .ev-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #e0f2fe;
+        text-decoration: none;
+        font-size: 14px;
+        margin: 0 4px 12px;
+    }
+
+        .ev-back:hover {
+            color: #fff;
+            text-decoration: underline;
+        }
+
+    .ev-btn {
+        display: block;
+        width: 100%;
+        text-align: center;
+        border: none;
+        border-radius: 12px;
+        padding: 15px 18px;
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        font-family: inherit;
+        background: #1b3f6e;
+        color: #fff;
+    }
+
+        .ev-btn:hover {
+            background: #14304f;
+            color: #fff;
+            text-decoration: none;
+        }
+
+        .ev-btn:disabled {
+            opacity: .8;
+            cursor: progress;
+        }
+
+    .ev-foot {
+        text-align: center;
+        color: #bfdbfe;
+        font-size: 12px;
+        margin-top: 18px;
+    }
+
+    .ev-spinner {
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        margin-right: 8px;
+        vertical-align: -3px;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: ev-spin .7s linear infinite;
+    }
+
+    @@keyframes ev-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        border: 0;
+    }
+</style>

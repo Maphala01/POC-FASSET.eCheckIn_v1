@@ -4,6 +4,28 @@
     Func<string, string, bool> isActive = (ctrl, act) =>
         string.Equals(currentController, ctrl, StringComparison.OrdinalIgnoreCase)
         && string.Equals(currentAction, act, StringComparison.OrdinalIgnoreCase);
+
+    // Public screens (the QR / Home page shown in the office): Dashboard
+    // always asks for a sign-in here, even if someone signed in earlier on
+    // this PC, and the signed-in links are hidden.
+    bool homeScreen = string.Equals(currentController, "QRCode", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(currentController, "Home", StringComparison.OrdinalIgnoreCase);
+
+    // The attendee side of event registers (Welcome, the events list, the
+    // form, Thanks) is a public screen too. The Admin side (Manage, Edit,
+    // Responses ...) is not.
+    bool eventsController = string.Equals(currentController, "Events", StringComparison.OrdinalIgnoreCase);
+    bool eventsPublic = eventsController && new[] { "Welcome", "Index", "Register", "Thanks" }
+        .Any(a => string.Equals(currentAction, a, StringComparison.OrdinalIgnoreCase));
+
+    // Someone who is signed in always gets the normal nav, so Dashboard
+    // opens straight away wherever they are. The public/kiosk nav (where
+    // Dashboard asks for a sign-in first) is only shown to visitors who are
+    // NOT signed in, on the QR / Home reception screen and the event
+    // attendee pages. A reception PC left signed in is covered by the
+    // 15-minute idle sign-out instead.
+    bool signedIn = User != null && User.Identity.IsAuthenticated;
+    bool publicScreen = !signedIn && (homeScreen || eventsPublic);
 }
 <!DOCTYPE html>
 <html>
@@ -182,6 +204,8 @@
                 }
 
             .fasset-nav .btn-admin {
+                font-family: inherit; /* buttons don't use the page font by default */
+                line-height: normal;
                 background: transparent;
                 color: var(--nav-text);
                 font-weight: 600;
@@ -428,13 +452,31 @@
         </a>
         <button type="button" class="nav-toggle" onclick="document.getElementById('fassetNavLinks').classList.toggle('open')">&#9776;</button>
         <div class="nav-links" id="fassetNavLinks">
-            @if (User.Identity.IsAuthenticated)
+            @if (publicScreen)
             {
-                <a href="@Url.Action("Index", "Home")" class="@(isActive("QRCode", "Index") ? "active" : "")">Home</a>
-                <a href="@Url.Action("Index", "Reports")" class="@(isActive("Reports", "Index") ? "active" : "")">Dashboard</a>
-                <a href="@Url.Action("Import", "Schedule")" class="@(isActive("Schedule", "Import") ? "active" : "")">Schedule</a>
+                @* Same text links as the signed-in nav, but Dashboard always
+                    opens the sign-in box here (see navDashboardLink below). *@
+                <a href="@Url.Action("Index", "Home")" class="@(homeScreen ? "active" : "")">Home</a>
+                <a href="@Url.Action("Index", "Reports")" id="navDashboardLink">Dashboard</a>
+                <a href="@Url.Action("Index", "Events")" class="@(eventsPublic ? "active" : "")">Events</a>
             }
-            <a href="@Url.Action("Calendar", "Schedule")" class="@(isActive("Schedule", "Calendar") ? "active" : "")">Calendar</a>
+            else if (User.Identity.IsAuthenticated)
+            {
+                <a href="@Url.Action("Index", "Home")" class="@(homeScreen ? "active" : "")">Home</a>
+                <a href="@Url.Action("Index", "Reports")" class="@(isActive("Reports", "Index") ? "active" : "")">Dashboard</a>
+                if (User.IsInRole("Admin"))
+                {
+                    <a href="@Url.Action("Import", "Schedule")" class="@(isActive("Schedule", "Import") ? "active" : "")">Import Schedule</a>
+                    <a href="@Url.Action("Manage", "Events")" class="@(eventsController ? "active" : "")">Events</a>
+                }
+                else
+                {
+                    <a href="@Url.Action("Index", "Events")" class="@(eventsController ? "active" : "")">Events</a>
+                }
+                <a href="@Url.Action("ChangePassword", "Account")" class="@(isActive("Account", "ChangePassword") ? "active" : "")">Change Password</a>
+            }
+            @* The seating schedule (calendar view) is open to everyone. *@
+            <a href="@Url.Action("Calendar", "Schedule")" class="@(isActive("Schedule", "Calendar") ? "active" : "")">Schedule</a>
         </div>
         <div class="nav-actions">
             @if (User.Identity.IsAuthenticated)
@@ -445,7 +487,7 @@
             {
                 <button type="button" id="navAdminLoginBtn" class="btn-admin">Admin</button>
             }
-            <a href="@Url.Action("Index", "Registration")" class="btn-checkin">Check In</a>
+            <a href="@Url.Action("Welcome", "Events")" class="btn-checkin">Check In</a>
         </div>
     </nav>
 
@@ -468,7 +510,7 @@
     <div id="loginModal" class="login-modal-overlay">
         <div class="login-modal-card">
             <div class="login-modal-header">
-                <strong>Admin Sign In</strong>
+                <strong>Sign In</strong>
                 <button type="button" id="loginModalCloseBtn" class="login-modal-close">&times;</button>
             </div>
             <div id="loginModalError" class="login-modal-error" style="display:none;"></div>
@@ -563,7 +605,8 @@
         // Any page can call window.openFassetLoginModal('/Schedule/Edit')
         // to prompt for login and land on a specific page afterwards.
         // Calling it with no argument (e.g. from the nav's Admin button)
-        // just reloads the current page on success.
+        // goes to the Dashboard on success, where the user's role
+        // (Admin / Executive / LLC / Manager) decides what they see.
         (function () {
             var $modal = $('#loginModal');
             var pendingReturnUrl = null;
@@ -574,12 +617,19 @@
                 $('#loginModalError').hide();
                 $('#loginUsername').val('');
                 $('#loginPassword').val('');
+                if (window.fassetHidePasswords) window.fassetHidePasswords();
                 $modal.css('display', 'flex');
                 $('#loginUsername').focus();
             };
 
             $('#navAdminLoginBtn').on('click', function () {
                 window.openFassetLoginModal();
+            });
+
+            // Public screens: Dashboard always asks for a sign-in.
+            $('#navDashboardLink').on('click', function (e) {
+                e.preventDefault();
+                window.openFassetLoginModal('@Url.Action("Index", "Reports")');
             });
 
             $('#loginModalCloseBtn').on('click', function () {
@@ -599,7 +649,7 @@
                         __RequestVerificationToken: token,
                         username: $('#loginUsername').val(),
                         password: $('#loginPassword').val(),
-                        returnUrl: pendingReturnUrl || window.location.href
+                        returnUrl: pendingReturnUrl || ''
                     },
                     success: function (result) {
                         if (result.success) {
@@ -616,5 +666,7 @@
         })();
     </script>
     @RenderSection("scripts", required: false)
+    @Html.Partial("_IdleSignOut")
+    @Html.Partial("_PasswordEye")
 </body>
 </html>

@@ -70,6 +70,10 @@
 <div class="login-wrap">
     <h2>Sign In</h2>
 
+    @if (ViewBag.InfoMessage != null)
+    {
+        <div class="login-error" style="background:#eff6ff;color:#1e40af;border-color:#bfdbfe;">@ViewBag.InfoMessage</div>
+    }
     @if (ViewBag.ErrorMessage != null)
     {
         <div class="login-error">@ViewBag.ErrorMessage</div>
@@ -93,3 +97,5 @@
         <button type="submit" class="login-submit">Sign In</button>
     }
 </div>
+
+@Html.Partial("_PasswordEye")

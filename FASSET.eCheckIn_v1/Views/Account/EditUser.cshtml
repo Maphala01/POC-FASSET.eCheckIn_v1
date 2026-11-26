@@ -1,0 +1,504 @@
+﻿@using FASSET.eCheckIn_v1.Services
+@{
+    ViewBag.Title = "Edit User";
+    var user = (AdminUserRow)ViewBag.EditUser;
+    var departments = ((IEnumerable<KeyValuePair<int, string>>)ViewBag.DepartmentOptions).ToList();
+    var employees = (List<EmployeePickRow>)ViewBag.Employees;
+    var matrix = (ViewBag.Matrix as List<DepartmentViewRow>) ?? new List<DepartmentViewRow>();
+    string currentUser = ViewBag.CurrentUser as string;
+    bool isMe = string.Equals(user.Username, currentUser, StringComparison.OrdinalIgnoreCase);
+    string newUser = TempData["ResetUser"] as string;
+    string newPassword = TempData["ResetPassword"] as string;
+
+    // What "department default" means for each department, for the hint
+    // under the access choice.
+    var defaults = new Dictionary<string, string>();
+    foreach (var row in matrix)
+    {
+        defaults[row.DepartmentId.ToString()] = row.SeesAll ? "All departments"
+            : !row.HasRules || row.VisibleDepartments.Count == 0 ? row.DepartmentName + " only"
+            : string.Join(", ", row.VisibleDepartments);
+    }
+    string defaultsJs = "{" + string.Join(",", defaults.Select(kv =>
+        HttpUtility.JavaScriptStringEncode(kv.Key, true) + ":" + HttpUtility.JavaScriptStringEncode(kv.Value, true))) + "}";
+    bool ownAccess = AppRoles.UsesDepartmentAccess(user.Role) && user.CustomAccess;
+}
+<style>
+    .user-form-wrap {
+        max-width: 720px;
+        margin: 0 auto;
+    }
+
+    .uf-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 20px 22px;
+        margin-bottom: 16px;
+    }
+
+    .uf-title {
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .05em;
+        color: #475569;
+        margin-bottom: 14px;
+    }
+
+    .uf-sub {
+        color: #64748b;
+        font-size: 13px;
+        margin: -2px 0 18px;
+    }
+
+    .admin-field {
+        margin-bottom: 16px;
+    }
+
+        .admin-field > label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 5px;
+        }
+
+        .admin-field select {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            box-sizing: border-box;
+            background: #fff;
+            font-family: inherit;
+        }
+
+    .admin-hint {
+        font-size: 12px;
+        color: #64748b;
+        margin-top: 5px;
+        line-height: 1.5;
+    }
+
+    .admin-error {
+        background: #fbe6e6;
+        color: #a33333;
+        border: 1px solid #eec9c9;
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-size: 13px;
+        margin-bottom: 16px;
+    }
+
+    .mode-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 6px;
+    }
+
+        .mode-row label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            cursor: pointer;
+            margin: 0;
+        }
+
+            .mode-row label.on {
+                border-color: #1b3f6e;
+                background: #eef4fb;
+                color: #1b3f6e;
+            }
+
+    .all-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        font-size: 13.5px;
+        color: #0f172a;
+        cursor: pointer;
+        margin: 6px 0 10px;
+    }
+
+        .all-toggle input {
+            width: 18px;
+            height: 18px;
+        }
+
+    .dept-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        gap: 6px 16px;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 12px 14px;
+    }
+
+        .dept-grid label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #334155;
+            margin: 0;
+            font-weight: 400;
+            cursor: pointer;
+        }
+
+        .dept-grid.disabled {
+            opacity: .45;
+            pointer-events: none;
+        }
+
+    [hidden] {
+        display: none !important;
+    }
+
+    .uf-foot {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 6px;
+    }
+
+    .btn-save {
+        padding: 11px 22px;
+        background: #1b3f6e;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 14px;
+        cursor: pointer;
+        font-family: inherit;
+    }
+
+        .btn-save:hover {
+            background: #14304f;
+        }
+
+    .btn-ghost {
+        display: inline-block;
+        padding: 10px 18px;
+        background: #fff;
+        color: #1b3f6e;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 14px;
+        cursor: pointer;
+        text-decoration: none;
+        font-family: inherit;
+    }
+
+        .btn-ghost:hover {
+            background: #f1f5f9;
+            text-decoration: none;
+        }
+
+        .btn-ghost.danger {
+            color: #b91c1c;
+            border-color: #fecaca;
+        }
+
+            .btn-ghost.danger:hover {
+                background: #fef2f2;
+            }
+
+    .acct-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 16px;
+        padding: 10px 0;
+        border-top: 1px solid #f1f5f9;
+    }
+
+        .acct-row:first-of-type {
+            border-top: none;
+            padding-top: 0;
+        }
+
+        .acct-row .acct-text {
+            flex: 1;
+            min-width: 220px;
+            font-size: 13px;
+            color: #475569;
+        }
+
+        .acct-row strong {
+            color: #0f172a;
+        }
+
+        .acct-row form {
+            margin: 0;
+        }
+
+    .cred-panel {
+        background: #fffbeb;
+        border: 1px solid #fcd34d;
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 16px;
+        color: #78350f;
+        font-size: 13.5px;
+    }
+
+    .cred-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 18px;
+        margin: 8px 0 4px;
+    }
+
+    .cred-code {
+        font-family: Consolas, 'Courier New', monospace;
+        font-size: 18px;
+        font-weight: 700;
+        background: #fff;
+        border: 1px dashed #f59e0b;
+        border-radius: 8px;
+        padding: 4px 12px;
+        color: #0f172a;
+    }
+</style>
+
+<div class="user-form-wrap">
+    <p class="mb-2">
+        <a href="@Url.Action("Logins", "Account")">&larr; All logins</a>
+        &nbsp;&middot;&nbsp;
+        <a href="@Url.Action("Users", "Account", new { open = user.HomeDepartmentId })">Access matrix</a>
+    </p>
+    <h2 class="mb-1">Edit @(user.EmployeeName ?? user.Username)</h2>
+    <p class="uf-sub">Login: <strong>@user.Username</strong>@(isMe ? " (this is you)" : "")</p>
+
+    @if (newPassword != null)
+    {
+        <div class="cred-panel">
+            <strong>New sign-in details</strong> &mdash; give these to them privately. The password is shown <strong>only this once</strong>; they can change it under Change Password.
+            <div class="cred-row">
+                <span>Username <span class="cred-code">@newUser</span></span>
+                <span>Password <span class="cred-code" id="credPassword">@newPassword</span></span>
+                <button type="button" class="btn-ghost" id="copyCredBtn" data-user="@newUser" style="padding:6px 12px;font-size:13px;">Copy both</button>
+            </div>
+        </div>
+    }
+
+    @if (ViewBag.ErrorMessage != null)
+    {
+        <div class="admin-error">@ViewBag.ErrorMessage</div>
+    }
+
+    @using (Html.BeginForm("EditUser", "Account", FormMethod.Post, new { id = "editUserForm", data_busy = "Saving\u2026" }))
+    {
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="username" value="@user.Username" />
+
+        <div class="uf-card">
+            <div class="uf-title">Who they are</div>
+
+            <div class="admin-field">
+                <label for="employeeId">Employee</label>
+                <select name="employeeId" id="employeeId" class="js-searchable" data-placeholder="Not linked to an employee" data-search-placeholder="Search employees&hellip;">
+                    <option value="">Not linked to an employee</option>
+                    @foreach (var e in employees)
+                    {
+                        <option value="@e.Id" data-dept="@e.DepartmentId" selected="@(user.EmployeeId == e.Id)">@e.Name@(string.IsNullOrEmpty(e.DepartmentName) ? "" : " (" + e.DepartmentName + ")")</option>
+                    }
+                </select>
+            </div>
+
+            <div class="admin-field">
+                <label for="roleSelect">Role</label>
+                <select name="role" id="roleSelect" required>
+                    @foreach (string r in (IEnumerable<string>)ViewBag.Roles)
+                    {
+                        <option value="@r" selected="@(r == user.Role)">@r</option>
+                    }
+                </select>
+                <div class="admin-hint">
+                    Admin: ICT, full access. Executive: CEO's office, all departments.
+                    Manager and Specialist: their department's default access, or their own
+                    (Specialists aren't listed as managers on the access matrix).
+                    LLC: only the departments ticked below.
+                </div>
+            </div>
+
+            <div class="admin-field" id="homeDeptField">
+                <label for="homeDepartmentId">Their department</label>
+                <select name="homeDepartmentId" id="homeDepartmentId">
+                    <option value="">None</option>
+                    @foreach (var d in departments)
+                    {
+                        <option value="@d.Key" selected="@(user.HomeDepartmentId == d.Key)">@d.Value</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <div class="uf-card" id="accessCard">
+            <div class="uf-title">What they can see</div>
+
+            <div id="managerMode">
+                <div class="mode-row">
+                    <label class="@(!ownAccess ? "on" : "")">
+                        <input type="radio" name="accessMode" value="default" class="mode-radio" checked="@(!ownAccess)" />
+                        Department default
+                    </label>
+                    <label class="@(ownAccess ? "on" : "")">
+                        <input type="radio" name="accessMode" value="own" class="mode-radio" checked="@ownAccess" />
+                        Their own access
+                    </label>
+                </div>
+                <div class="admin-hint" id="defaultHint"></div>
+            </div>
+
+            <div id="allField">
+                <label class="all-toggle">
+                    <input type="checkbox" name="seesAll" value="true" id="seesAll" checked="@(ownAccess && user.SeesAllDepartments)" />
+                    All departments
+                </label>
+            </div>
+
+            <div id="deptField">
+                <div class="dept-grid" id="deptGrid">
+                    @foreach (var d in departments)
+                    {
+                        <label><input type="checkbox" name="departmentIds" value="@d.Key" checked="@(user.ExtraDepartmentIds.Contains(d.Key))" /> @d.Value</label>
+                    }
+                </div>
+                <div class="admin-hint" id="deptHint"></div>
+            </div>
+
+            <div class="admin-hint" id="everythingHint">Admin and Executive always see every department.</div>
+        </div>
+
+        <div class="uf-foot">
+            <a class="btn-ghost" href="@Url.Action("Logins", "Account")">Cancel</a>
+            <button type="submit" class="btn-save">Save changes</button>
+        </div>
+    }
+
+    <div class="uf-card" style="margin-top:22px;">
+        <div class="uf-title">Sign-in</div>
+        <div class="acct-row">
+            <div class="acct-text"><strong>Reset password.</strong> Sets a new random password and shows it once, here. Their current password stops working.</div>
+            @using (Html.BeginForm("ResetPassword", "Account", FormMethod.Post, new { data_confirm = "Set a new password for " + (user.EmployeeName ?? user.Username) + "?", data_confirm_title = "Reset password?", data_confirm_ok = "Reset password", data_confirm_style = "go", data_busy = "Resetting\u2026" }))
+            {
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="username" value="@user.Username" />
+                <input type="hidden" name="from" value="edit" />
+                <button type="submit" class="btn-ghost">Reset password</button>
+            }
+        </div>
+        @if (!isMe)
+        {
+            <div class="acct-row">
+                <div class="acct-text"><strong>Delete login.</strong> They won't be able to sign in any more. Their check-ins and the employee record are not affected.</div>
+                @using (Html.BeginForm("DeleteUser", "Account", FormMethod.Post, new { data_confirm = "Delete the login for " + (user.EmployeeName ?? user.Username) + "?", data_confirm_title = "Delete login?", data_confirm_ok = "Delete", data_busy = "Deleting\u2026" }))
+                {
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="username" value="@user.Username" />
+                    <input type="hidden" name="from" value="edit" />
+                    <button type="submit" class="btn-ghost danger">Delete login</button>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<script>
+    (function () {
+        var defaults = @Html.Raw(defaultsJs);
+        var role = document.getElementById('roleSelect');
+        var home = document.getElementById('homeDepartmentId');
+        var employee = document.getElementById('employeeId');
+        var managerMode = document.getElementById('managerMode');
+        var defaultHint = document.getElementById('defaultHint');
+        var allField = document.getElementById('allField');
+        var seesAll = document.getElementById('seesAll');
+        var deptField = document.getElementById('deptField');
+        var deptGrid = document.getElementById('deptGrid');
+        var deptHint = document.getElementById('deptHint');
+        var everythingHint = document.getElementById('everythingHint');
+        var radios = document.querySelectorAll('.mode-radio');
+
+        function mode() {
+            var own = document.querySelector('.mode-radio[value="own"]');
+            return own && own.checked ? 'own' : 'default';
+        }
+
+        function show(el, on) { if (on) el.removeAttribute('hidden'); else el.setAttribute('hidden', ''); }
+
+        function sync() {
+            var r = role.value;
+            var isManager = r === 'Manager' || r === 'Specialist';
+            var isLlc = r === 'LLC';
+            var own = isManager && mode() === 'own';
+
+            show(managerMode, isManager);
+            show(allField, own);
+            show(deptField, own || isLlc);
+            show(everythingHint, !isManager && !isLlc);
+
+            radios.forEach(function (x) { x.closest('label').classList.toggle('on', x.checked); });
+
+            var d = home.value ? defaults[home.value] : null;
+            defaultHint.textContent = !home.value
+                ? 'Pick their department above; the department default comes from the access matrix.'
+                : 'Department default for ' + home.options[home.selectedIndex].text + ': ' + (d || 'own department only') + '.';
+
+            deptGrid.classList.toggle('disabled', own && seesAll.checked);
+            deptHint.textContent = isLlc
+                ? 'LLC members see only the departments ticked here (at least one).'
+                : 'Only what is ticked here. Nothing ticked means their own department only.';
+        }
+
+        role.addEventListener('change', sync);
+        home.addEventListener('change', sync);
+        seesAll.addEventListener('change', sync);
+        radios.forEach(function (x) { x.addEventListener('change', sync); });
+
+        // Linking an employee with no department chosen yet fills it in.
+        employee.addEventListener('change', function () {
+            var opt = employee.options[employee.selectedIndex];
+            var dept = opt ? opt.getAttribute('data-dept') : null;
+            if (dept && !home.value) { home.value = dept; sync(); }
+        });
+
+        sync();
+
+        var copyBtn = document.getElementById('copyCredBtn');
+        if (copyBtn) {
+            copyBtn.addEventListener('click', function () {
+                var text = 'Username: ' + copyBtn.getAttribute('data-user') + '\nPassword: ' + document.getElementById('credPassword').textContent.trim();
+                function done() {
+                    copyBtn.textContent = 'Copied';
+                    if (window.fassetToast) window.fassetToast('Sign-in details copied.', 'ok');
+                    setTimeout(function () { copyBtn.textContent = 'Copy both'; }, 1500);
+                }
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(text).then(done);
+                } else {
+                    var t = document.createElement('textarea');
+                    t.value = text; document.body.appendChild(t); t.select();
+                    try { document.execCommand('copy'); done(); } catch (e) { }
+                    document.body.removeChild(t);
+                }
+            });
+        }
+    })();
+</script>
+
+@Html.Partial("_SearchableSelect")
+@Html.Partial("_Toast")

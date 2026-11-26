@@ -509,13 +509,17 @@
             <a href="@Url.Action("Directory", "Employees")" class="sidebar-link active">FASSET Employees</a>
 
             <div class="sidebar-section-label">Account</div>
+            @if (User.Identity.IsAuthenticated)
+            {
+                <a href="@Url.Action("ChangePassword", "Account")" class="sidebar-link">Change Password</a>
+            }
             @if (User.IsInRole("Admin"))
             {
                 <a href="@Url.Action("Index", "Settings")" class="sidebar-link">Settings</a>
             }
             @if (User.IsInRole("Admin"))
             {
-                <a href="@Url.Action("CreateAdmin", "Account")" class="sidebar-link">Create Admin</a>
+                <a href="@Url.Action("Users", "Account")" class="sidebar-link">Users</a>
             }
             <a href="#" class="sidebar-link" onclick="document.getElementById('logOutForm').submit(); return false;">Log Out</a>
             @using (Html.BeginForm("Logout", "Account", FormMethod.Post, new { id = "logOutForm", style = "display:none;" })) { }
@@ -677,5 +681,6 @@
             }
         })();
     </script>
+    @Html.Partial("_IdleSignOut")
 </body>
 </html>

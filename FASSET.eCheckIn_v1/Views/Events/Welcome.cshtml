@@ -1,0 +1,136 @@
+﻿@{
+    ViewBag.Title = "Welcome";
+    string checkInUrl = ViewBag.CheckInUrl as string;
+    int openCount = (int)ViewBag.OpenCount;
+}
+@section head {
+    @Html.Partial("_EventStyles")
+    <style>
+        .choice {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            width: 100%;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 18px 16px;
+            text-decoration: none;
+            color: #0f172a;
+            margin-bottom: 12px;
+            transition: border-color .15s ease, background .15s ease, transform .1s ease;
+        }
+
+            .choice:hover {
+                border-color: #1b3f6e;
+                background: #f8fafc;
+                color: #0f172a;
+                text-decoration: none;
+            }
+
+            .choice:active {
+                transform: scale(.99);
+            }
+
+        .choice-icon {
+            flex: 0 0 auto;
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+            .choice-icon svg {
+                width: 26px;
+                height: 26px;
+            }
+
+            .choice-icon.staff {
+                background: #dbeafe;
+                color: #1e40af;
+            }
+
+            .choice-icon.events {
+                background: #dcfce7;
+                color: #166534;
+            }
+
+        .choice-text {
+            flex: 1;
+            min-width: 0;
+        }
+
+            .choice-text strong {
+                display: block;
+                font-size: 17px;
+            }
+
+            .choice-text span {
+                display: block;
+                font-size: 13px;
+                color: #64748b;
+                margin-top: 2px;
+            }
+
+        .choice-badge {
+            font-size: 12px;
+            font-weight: 700;
+            border-radius: 999px;
+            padding: 4px 10px;
+            background: #dcfce7;
+            color: #166534;
+            white-space: nowrap;
+        }
+
+            .choice-badge.none {
+                background: #f1f5f9;
+                color: #64748b;
+            }
+
+        .choice-arrow {
+            color: #94a3b8;
+            flex: 0 0 auto;
+        }
+
+            .choice-arrow svg {
+                width: 20px;
+                height: 20px;
+            }
+    </style>
+}
+
+<div class="evp">
+    <h1 class="ev-h1">Welcome to FASSET</h1>
+    <p class="ev-sub">What brings you in today?</p>
+
+    <a class="choice" href="@checkInUrl">
+        <span class="choice-icon staff" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="11" r="2.5" /><path d="M5.5 17a3.5 3.5 0 0 1 7 0" /><line x1="15" y1="10" x2="19" y2="10" /><line x1="15" y1="14" x2="18" y2="14" /></svg>
+        </span>
+        <span class="choice-text">
+            <strong>FASSET employees</strong>
+            <span>Daily office check-in</span>
+        </span>
+        <span class="choice-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6" /></svg></span>
+    </a>
+
+    <a class="choice" href="@Url.Action("Index", "Events")">
+        <span class="choice-icon events" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2" /><line x1="16" y1="3" x2="16" y2="7" /><line x1="8" y1="3" x2="8" y2="7" /><line x1="3" y1="10" x2="21" y2="10" /><path d="M9 15l2 2 4-4" /></svg>
+        </span>
+        <span class="choice-text">
+            <strong>Events</strong>
+            <span>Sign an event register</span>
+        </span>
+        @if (openCount > 0)
+        {
+            <span class="choice-badge">@openCount open</span>
+        }
+        else
+        {
+            <span class="choice-badge none">None today</span>
+        }
+    </a>
+</div>

@@ -1,0 +1,401 @@
+﻿@*
+    Toast messages, in-page confirmations and busy buttons for the admin pages.
+    Include once per page:  @Html.Partial("_Toast")
+
+    - TempData["UsersMessage"] / TempData["UsersError"] are shown as toasts.
+    - fassetToast("Saved", "ok" | "err" | "info") shows one from script.
+    - <form data-confirm="Remove this manager?" data-confirm-ok="Remove">
+      asks in a modal (Cancel / Remove) instead of the browser's pop-up.
+      Optional: data-confirm-title="Remove manager?" and
+      data-confirm-style="go" (blue button instead of red).
+    - <form data-busy="Saving..."> disables its submit button and shows a
+      spinner while the page saves, so it can't be pressed twice.
+*@
+@{
+    string toastOk = TempData["UsersMessage"] as string;
+    string toastErr = TempData["UsersError"] as string;
+}
+<style>
+    .ft-stack {
+        position: fixed;
+        top: 160px;
+        right: 20px;
+        z-index: 300000;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        width: 360px;
+        max-width: calc(100% - 32px);
+        pointer-events: none;
+    }
+
+    .ft {
+        pointer-events: auto;
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        background: #fff;
+        color: #0f172a;
+        border: 1px solid #e2e8f0;
+        border-left: 4px solid #1b3f6e;
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 13.5px;
+        line-height: 1.45;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, .18);
+        opacity: 0;
+        transform: translateY(-8px);
+        transition: opacity .2s ease, transform .2s ease;
+    }
+
+        .ft.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .ft.ok {
+            border-left-color: #16a34a;
+        }
+
+        .ft.err {
+            border-left-color: #dc2626;
+        }
+
+    .ft-icon {
+        flex: 0 0 auto;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 700;
+        color: #fff;
+        background: #1b3f6e;
+        margin-top: 1px;
+    }
+
+    .ft.ok .ft-icon {
+        background: #16a34a;
+    }
+
+    .ft.err .ft-icon {
+        background: #dc2626;
+    }
+
+    .ft-text {
+        flex: 1;
+    }
+
+    .ft-close {
+        flex: 0 0 auto;
+        background: none;
+        border: none;
+        color: #94a3b8;
+        font-size: 18px;
+        line-height: 1;
+        cursor: pointer;
+        padding: 0 2px;
+    }
+
+        .ft-close:hover {
+            color: #0f172a;
+        }
+
+    .fm-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 310000;
+        background: rgba(15, 23, 42, .55);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        opacity: 0;
+        transition: opacity .15s ease;
+    }
+
+        .fm-backdrop.show {
+            opacity: 1;
+        }
+
+    .fm {
+        background: #fff;
+        color: #0f172a;
+        border-radius: 14px;
+        width: 420px;
+        max-width: 100%;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, .35);
+        overflow: hidden;
+        transform: translateY(8px) scale(.98);
+        transition: transform .15s ease;
+    }
+
+    .fm-backdrop.show .fm {
+        transform: none;
+    }
+
+    .fm-body {
+        display: flex;
+        gap: 14px;
+        padding: 22px 22px 6px;
+    }
+
+    .fm-icon {
+        flex: 0 0 auto;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        font-weight: 700;
+        background: #fee2e2;
+        color: #dc2626;
+    }
+
+    .fm.go .fm-icon {
+        background: #dbeafe;
+        color: #1b3f6e;
+    }
+
+    .fm-title {
+        font-size: 16px;
+        font-weight: 700;
+        margin: 0 0 4px;
+    }
+
+    .fm-text {
+        font-size: 13.5px;
+        color: #475569;
+        line-height: 1.5;
+        margin: 0;
+    }
+
+    .ft-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 16px 22px 18px;
+    }
+
+    .ft-btn {
+        border-radius: 7px;
+        padding: 7px 14px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        border: 1px solid #cbd5e1;
+        background: #fff;
+        color: #1b3f6e;
+        font-family: inherit;
+    }
+
+        .ft-btn:hover {
+            background: #f1f5f9;
+        }
+
+        .ft-btn.danger {
+            background: #dc2626;
+            border-color: #dc2626;
+            color: #fff;
+        }
+
+            .ft-btn.danger:hover {
+                background: #b91c1c;
+            }
+
+        .ft-btn.go {
+            background: #1b3f6e;
+            border-color: #1b3f6e;
+            color: #fff;
+        }
+
+            .ft-btn.go:hover {
+                background: #14304f;
+            }
+
+    .is-busy {
+        cursor: progress !important;
+        opacity: .85;
+    }
+
+    .btn-spinner {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        margin-right: 8px;
+        vertical-align: -2px;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: ft-spin .7s linear infinite;
+    }
+
+    @@keyframes ft-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    @@media (max-width: 600px) {
+        .ft-stack {
+            top: auto;
+            bottom: 16px;
+            right: 16px;
+            left: 16px;
+            width: auto;
+            max-width: none;
+        }
+    }
+</style>
+
+<div class="ft-stack" id="ftStack" aria-live="polite"></div>
+
+<script>
+    (function () {
+        if (window.fassetToast) return; // already on this page
+
+        var stack = document.getElementById('ftStack');
+        var icons = { ok: '\u2713', err: '!', info: 'i' };
+
+        function dismiss(el) {
+            el.classList.remove('show');
+            setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 220);
+        }
+
+        window.fassetToast = function (message, kind) {
+            kind = kind || 'info';
+            var el = document.createElement('div');
+            el.className = 'ft ' + kind;
+            el.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+            var icon = document.createElement('span'); icon.className = 'ft-icon'; icon.textContent = icons[kind] || 'i';
+            var text = document.createElement('div'); text.className = 'ft-text'; text.textContent = message;
+            var close = document.createElement('button'); close.type = 'button'; close.className = 'ft-close'; close.setAttribute('aria-label', 'Close'); close.innerHTML = '&times;';
+            close.addEventListener('click', function () { dismiss(el); });
+            el.appendChild(icon); el.appendChild(text); el.appendChild(close);
+            stack.appendChild(el);
+            requestAnimationFrame(function () { el.classList.add('show'); });
+            setTimeout(function () { dismiss(el); }, kind === 'err' ? 8000 : 4500);
+        };
+
+        // Asks in a centred modal. onOk runs only if they press the OK
+        // button; Cancel, Escape or clicking outside closes it.
+        window.fassetConfirm = function (message, okText, onOk, danger, titleText) {
+            var old = document.querySelector('.fm-backdrop');
+            if (old) old.parentNode.removeChild(old);
+            var lastFocus = document.activeElement;
+
+            var back = document.createElement('div');
+            back.className = 'fm-backdrop';
+            var box = document.createElement('div');
+            box.className = 'fm' + (danger === false ? ' go' : '');
+            box.setAttribute('role', 'alertdialog');
+            box.setAttribute('aria-modal', 'true');
+
+            var body = document.createElement('div'); body.className = 'fm-body';
+            var icon = document.createElement('span'); icon.className = 'fm-icon'; icon.textContent = danger === false ? '?' : '!';
+            var textWrap = document.createElement('div');
+            var title = document.createElement('p'); title.className = 'fm-title'; title.textContent = titleText || 'Are you sure?';
+            var text = document.createElement('p'); text.className = 'fm-text'; text.textContent = message;
+            textWrap.appendChild(title); textWrap.appendChild(text);
+            body.appendChild(icon); body.appendChild(textWrap);
+
+            var actions = document.createElement('div'); actions.className = 'ft-actions';
+            var cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'ft-btn'; cancel.textContent = 'Cancel';
+            var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'ft-btn ' + (danger === false ? 'go' : 'danger'); ok.textContent = okText || 'OK';
+            actions.appendChild(cancel); actions.appendChild(ok);
+            box.appendChild(body); box.appendChild(actions);
+            back.appendChild(box);
+            document.body.appendChild(back);
+
+            function close() {
+                document.removeEventListener('keydown', onKey, true);
+                back.classList.remove('show');
+                setTimeout(function () { if (back.parentNode) back.parentNode.removeChild(back); }, 160);
+                if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) { }
+            }
+            function onKey(e) {
+                if (e.key === 'Escape') { e.preventDefault(); close(); }
+                else if (e.key === 'Tab') { // keep focus inside the modal
+                    e.preventDefault();
+                    (document.activeElement === ok ? cancel : ok).focus();
+                }
+            }
+            cancel.addEventListener('click', close);
+            ok.addEventListener('click', function () { close(); onOk(); });
+            back.addEventListener('mousedown', function (e) { if (e.target === back) close(); });
+            document.addEventListener('keydown', onKey, true);
+            requestAnimationFrame(function () { back.classList.add('show'); cancel.focus(); });
+        };
+
+        // Spinner on the form's submit button(s) until the next page loads.
+        function setBusy(form, submitter) {
+            form.setAttribute('data-submitting', '1');
+            var busyText = form.getAttribute('data-busy') || 'Saving\u2026';
+            var buttons = form.querySelectorAll('button[type="submit"], input[type="submit"]');
+            Array.prototype.forEach.call(buttons, function (b) {
+                if (!b.hasAttribute('data-label')) b.setAttribute('data-label', b.tagName === 'INPUT' ? b.value : b.innerHTML);
+                b.disabled = true;
+                b.classList.add('is-busy');
+                if (submitter ? b === submitter : b === buttons[0]) {
+                    if (b.tagName === 'INPUT') b.value = busyText;
+                    else b.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span>' + busyText;
+                }
+            });
+        }
+
+        function clearBusy() {
+            Array.prototype.forEach.call(document.querySelectorAll('form[data-submitting]'), function (form) {
+                form.removeAttribute('data-submitting');
+                Array.prototype.forEach.call(form.querySelectorAll('[data-label]'), function (b) {
+                    b.disabled = false;
+                    b.classList.remove('is-busy');
+                    if (b.tagName === 'INPUT') b.value = b.getAttribute('data-label'); else b.innerHTML = b.getAttribute('data-label');
+                });
+            });
+        }
+
+        document.addEventListener('submit', function (e) {
+            var form = e.target;
+            if (!form || form.tagName !== 'FORM') return;
+            var wantsBusy = form.hasAttribute('data-busy');
+            var question = form.getAttribute('data-confirm');
+            if (!wantsBusy && !question) return;
+
+            if (form.hasAttribute('data-submitting')) { e.preventDefault(); return; }
+
+            if (question && !form.hasAttribute('data-confirmed')) {
+                e.preventDefault();
+                var submitter = e.submitter || null;
+                window.fassetConfirm(question, form.getAttribute('data-confirm-ok') || 'Yes', function () {
+                    form.setAttribute('data-confirmed', '1');
+                    setBusy(form, submitter);
+                    form.submit(); // no submit event, so this doesn't ask again
+                }, form.getAttribute('data-confirm-style') === 'go' ? false : true, form.getAttribute('data-confirm-title'));
+                return;
+            }
+            setBusy(form, e.submitter || null);
+        }, false);
+
+        // Back button: the browser may show the page as it was, spinners
+        // and all. Put the buttons back.
+        window.addEventListener('pageshow', function (e) {
+            if (e.persisted) {
+                clearBusy();
+                Array.prototype.forEach.call(document.querySelectorAll('form[data-confirmed]'), function (f) { f.removeAttribute('data-confirmed'); });
+            }
+        });
+
+        @if (toastOk != null)
+        {
+            @:window.fassetToast(@Html.Raw(HttpUtility.JavaScriptStringEncode(toastOk, true)), 'ok');
+        }
+        @if (toastErr != null)
+        {
+            @:window.fassetToast(@Html.Raw(HttpUtility.JavaScriptStringEncode(toastErr, true)), 'err');
+        }
+    })();
+</script>
