@@ -1,0 +1,812 @@
+﻿@using FASSET.eCheckIn_v1.Models
+@model EventModel
+@{
+    bool isNew = Model.Id == 0;
+    Layout = "~/Views/Shared/_AdminShell.cshtml";
+    ViewBag.Title = isNew ? "New event" : "Edit " + Model.Title;
+    ViewBag.ShellTitle = isNew ? "New event" : "Edit event";
+    var types = (KeyValuePair<string, string>[])ViewBag.FieldTypes;
+    string typesJs = "[" + string.Join(",", types.Select(t =>
+        "{\"value\":" + HttpUtility.JavaScriptStringEncode(t.Key, true) + ",\"label\":" + HttpUtility.JavaScriptStringEncode(t.Value, true) + "}")) + "]";
+    string fieldsJson = ViewBag.FieldsJson as string ?? "[]";
+}
+<style>
+    .ed-wrap {
+        max-width: 980px;
+        margin: 0 auto;
+    }
+
+    .ed-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+        .ed-top h2 {
+            margin: 0 0 4px;
+        }
+
+    .ed-crumbs {
+        font-size: 13px;
+        margin-bottom: 6px;
+    }
+
+    .ed-sub {
+        color: #64748b;
+        font-size: 13.5px;
+        margin: 0;
+    }
+
+    .ed-top-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .btn-primary-sm, .btn-ghost-sm {
+        display: inline-block;
+        padding: 9px 16px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 13.5px;
+        text-decoration: none;
+        cursor: pointer;
+        border: 1px solid transparent;
+        line-height: 1.2;
+        font-family: inherit;
+    }
+
+    .btn-primary-sm {
+        background: #1b3f6e;
+        color: #fff;
+    }
+
+        .btn-primary-sm:hover {
+            background: #14304f;
+            color: #fff;
+            text-decoration: none;
+        }
+
+    .btn-ghost-sm {
+        background: #fff;
+        color: #1b3f6e;
+        border-color: #cbd5e1;
+    }
+
+        .btn-ghost-sm:hover {
+            background: #f1f5f9;
+            text-decoration: none;
+        }
+
+    .ed-error {
+        background: #fbe6e6;
+        color: #a33333;
+        border: 1px solid #eec9c9;
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-size: 13.5px;
+        margin-bottom: 16px;
+    }
+
+    .ed-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 18px 20px;
+        margin-bottom: 16px;
+    }
+
+    .ed-card-title {
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .05em;
+        color: #475569;
+        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    .ed-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 16px;
+    }
+
+        .ed-grid .full {
+            grid-column: 1 / -1;
+        }
+
+    .ed-f label.lbl {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: #334155;
+        margin-bottom: 5px;
+    }
+
+    .ed-f input[type=text], .ed-f input[type=datetime-local], .ed-f input[type=number], .ed-f textarea, .ed-f select {
+        width: 100% !important;
+        max-width: 100%;
+        padding: 9px 11px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        box-sizing: border-box !important;
+        background: #fff;
+        font-family: inherit;
+        font-size: 14px;
+        color: #0f172a;
+        display: block;
+    }
+
+    .ed-f textarea {
+        min-height: 70px;
+        resize: vertical;
+        line-height: 1.45;
+    }
+
+    .ed-hint {
+        font-size: 12px;
+        color: #64748b;
+        margin-top: 4px;
+        line-height: 1.45;
+    }
+
+    .switch-line {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: #0f172a;
+        margin: 0;
+    }
+
+    .sw {
+        position: relative;
+        width: 40px;
+        height: 22px;
+        flex: 0 0 auto;
+    }
+
+        .sw input {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            cursor: pointer;
+            z-index: 1;
+        }
+
+        .sw span {
+            position: absolute;
+            inset: 0;
+            border-radius: 999px;
+            background: #cbd5e1;
+            transition: background .15s;
+            pointer-events: none;
+        }
+
+            .sw span::after {
+                content: "";
+                position: absolute;
+                top: 3px;
+                left: 3px;
+                width: 16px;
+                height: 16px;
+                border-radius: 50%;
+                background: #fff;
+                transition: left .15s;
+                box-shadow: 0 1px 2px rgba(0,0,0,.25);
+            }
+
+        .sw input:checked + span {
+            background: #16a34a;
+        }
+
+            .sw input:checked + span::after {
+                left: 21px;
+            }
+
+        .sw input:focus-visible + span {
+            box-shadow: 0 0 0 3px rgba(27,63,110,.3);
+        }
+
+    .fb-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .fb-item {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        background: #fff;
+    }
+
+        .fb-item.flash {
+            animation: fb-flash 1.2s ease;
+        }
+
+    @@keyframes fb-flash {
+        0% {
+            box-shadow: 0 0 0 3px rgba(56,189,248,.6);
+        }
+
+        100% {
+            box-shadow: 0 0 0 0 rgba(56,189,248,0);
+        }
+    }
+
+    .fb-head {
+        display: grid;
+        grid-template-columns: 26px minmax(0, 1fr) 170px auto auto;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+    }
+
+    .fb-num {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: #eef2f7;
+        color: #475569;
+        font-size: 12px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .fb-head input.fb-label, .fb-head select {
+        width: 100% !important;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        font-family: inherit;
+        font-size: 14px;
+        background: #fff;
+        box-sizing: border-box !important;
+    }
+
+        .fb-head input.fb-label.bad {
+            border-color: #f87171;
+        }
+
+    .fb-req {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #334155;
+        white-space: nowrap;
+        cursor: pointer;
+        margin: 0;
+    }
+
+    .fb-tools {
+        display: flex;
+        gap: 4px;
+    }
+
+    .icon-btn {
+        width: 30px;
+        height: 30px;
+        border-radius: 7px;
+        border: 1px solid #e2e8f0;
+        background: #fff;
+        color: #475569;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+    }
+
+        .icon-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        .icon-btn:disabled {
+            opacity: .35;
+            cursor: default;
+            background: #fff;
+        }
+
+        .icon-btn.danger:hover {
+            color: #b91c1c;
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+
+        .icon-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+
+    .fb-body {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 14px;
+        padding: 0 12px 12px 48px;
+    }
+
+        .fb-body .full {
+            grid-column: 1 / -1;
+        }
+
+        .fb-body label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 4px;
+        }
+
+        .fb-body input, .fb-body textarea {
+            width: 100% !important;
+            padding: 7px 10px;
+            border-radius: 7px;
+            border: 1px solid #cbd5e1;
+            font-family: inherit;
+            font-size: 13.5px;
+            box-sizing: border-box !important;
+        }
+
+        .fb-body textarea {
+            min-height: 84px;
+            resize: vertical;
+            line-height: 1.45;
+        }
+
+            .fb-body textarea.bad {
+                border-color: #f87171;
+            }
+
+    .fb-add {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        margin-top: 14px;
+        padding-top: 14px;
+        border-top: 1px dashed #cbd5e1;
+    }
+
+        .fb-add span {
+            font-size: 12.5px;
+            color: #64748b;
+            font-weight: 600;
+            margin-right: 4px;
+        }
+
+    .chip-btn {
+        border: 1px solid #cbd5e1;
+        background: #fff;
+        color: #1b3f6e;
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: inherit;
+    }
+
+        .chip-btn:hover {
+            background: #eef4fb;
+            border-color: #1b3f6e;
+        }
+
+    .fb-empty {
+        text-align: center;
+        color: #64748b;
+        font-size: 13.5px;
+        padding: 18px;
+        border: 1px dashed #cbd5e1;
+        border-radius: 10px;
+    }
+
+    .fb-warn {
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        color: #92400e;
+        border-radius: 8px;
+        padding: 9px 12px;
+        font-size: 12.5px;
+        margin-bottom: 12px;
+    }
+
+    .ed-foot {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+        .ed-foot .dirty {
+            font-size: 12.5px;
+            color: #92400e;
+            margin-right: auto;
+        }
+
+    .ed-save {
+        padding: 11px 24px;
+        background: #1b3f6e;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 14px;
+        cursor: pointer;
+        font-family: inherit;
+    }
+
+        .ed-save:hover {
+            background: #14304f;
+        }
+
+    [hidden] {
+        display: none !important;
+    }
+
+    @@media (max-width: 760px) {
+        .ed-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .fb-head {
+            grid-template-columns: 26px minmax(0, 1fr);
+        }
+
+            .fb-head select, .fb-head .fb-req, .fb-head .fb-tools {
+                grid-column: 2;
+            }
+
+        .fb-body {
+            grid-template-columns: minmax(0, 1fr);
+            padding-left: 12px;
+        }
+    }
+</style>
+
+<div class="ed-wrap">
+    <div class="ed-crumbs"><a href="@Url.Action("Manage", "Events")">&larr; All events</a></div>
+    <div class="ed-top">
+        <div>
+            <h2>@(isNew ? "New event" : Model.Title)</h2>
+            <p class="ed-sub">@(isNew ? "Set the details, build the form, then save." : Model.RegistrationCount + (Model.RegistrationCount == 1 ? " registration" : " registrations") + " so far.")</p>
+        </div>
+        @if (!isNew)
+        {
+            <div class="ed-top-actions">
+                <a class="btn-ghost-sm" href="@Url.Action("Register", "Events", new { id = Model.Id, preview = true })" target="_blank" rel="noopener">Preview form</a>
+                <a class="btn-ghost-sm" href="@Url.Action("Responses", "Events", new { id = Model.Id })">Responses</a>
+            </div>
+        }
+    </div>
+
+    @if (ViewBag.ErrorMessage != null)
+    {
+        <div class="ed-error" role="alert">@ViewBag.ErrorMessage</div>
+    }
+
+    @using (Html.BeginForm("Save", "Events", FormMethod.Post, new { id = "eventForm", data_busy = "Saving\u2026", novalidate = "novalidate" }))
+    {
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input type="hidden" name="fieldsJson" id="fieldsJson" />
+
+        <div class="ed-card">
+            <div class="ed-card-title">Event details</div>
+            <div class="ed-grid">
+                <div class="ed-f full">
+                    <label class="lbl" for="title">Event name</label>
+                    <input type="text" id="title" name="title" value="@Model.Title" maxlength="200" required placeholder="Stakeholder workshop" />
+                </div>
+                <div class="ed-f">
+                    <label class="lbl" for="venue">Venue <span style="font-weight:400;color:#94a3b8;">(optional)</span></label>
+                    <input type="text" id="venue" name="venue" value="@Model.Venue" maxlength="200" placeholder="Boardroom, Midrand" />
+                </div>
+                <div class="ed-f" style="display:flex;align-items:flex-end;">
+                    <label class="switch-line">
+                        <span class="sw"><input type="checkbox" name="isActive" value="true" checked="@Model.IsActive" /><span></span></span>
+                        On &mdash; attendees can register between the times below
+                    </label>
+                </div>
+                <div class="ed-f">
+                    <label class="lbl" for="startsAt">Register opens</label>
+                    <input type="datetime-local" id="startsAt" name="startsAt" value="@Model.StartsAt.ToString("yyyy-MM-ddTHH:mm")" required />
+                </div>
+                <div class="ed-f">
+                    <label class="lbl" for="endsAt">Register closes</label>
+                    <input type="datetime-local" id="endsAt" name="endsAt" value="@Model.EndsAt.ToString("yyyy-MM-ddTHH:mm")" required />
+                    <div class="ed-hint" id="windowHint"></div>
+                </div>
+                <div class="ed-f full">
+                    <label class="switch-line">
+                        <span class="sw"><input type="checkbox" name="requireLocation" value="true" checked="@Model.RequireLocation" /><span></span></span>
+                        Require GPS location
+                    </label>
+                    <div class="ed-hint">When on, the attendee's phone asks their permission to share their location (it shows its own prompt) and the coordinates are saved with their registration. Useful for proving on-site attendance. Needs SQL/008.</div>
+                </div>
+                <div class="ed-f full">
+                    <label class="lbl" for="description">Description <span style="font-weight:400;color:#94a3b8;">(optional, shown above the form)</span></label>
+                    <textarea id="description" name="description" maxlength="1000" placeholder="Welcome! Please sign the register when you arrive.">@Model.Description</textarea>
+                </div>
+                <div class="ed-f full">
+                    <label class="lbl" for="consentText">Consent line <span style="font-weight:400;color:#94a3b8;">(attendees must tick this)</span></label>
+                    <textarea id="consentText" name="consentText" maxlength="1000" placeholder="@EventModel.DefaultConsentText">@Model.ConsentText</textarea>
+                    <div class="ed-hint">Leave blank to use the standard POPIA wording shown in grey.</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="ed-card">
+            <div class="ed-card-title">
+                <span>Form fields</span>
+                <span style="text-transform:none;letter-spacing:0;font-weight:500;color:#64748b;" id="fieldCount"></span>
+            </div>
+            <div class="fb-warn" id="noEmailWarn" hidden>There's no <strong>Email</strong> field, so the form can't stop someone registering twice. Add one if that matters for this event.</div>
+            @if (Model.RegistrationCount > 0)
+            {
+                <div class="fb-warn">People have already registered. Removing a field hides it from the form, but answers already given stay in Responses and the export.</div>
+            }
+            <div class="fb-list" id="fbList"></div>
+            <div class="fb-empty" id="fbEmpty" hidden>No fields yet. Add one below.</div>
+            <div class="fb-add" id="fbAdd"><span>Add a field:</span></div>
+        </div>
+
+        <div class="ed-foot">
+            <span class="dirty" id="dirtyNote" hidden>You have unsaved changes.</span>
+            <a class="btn-ghost-sm" href="@Url.Action("Manage", "Events")">Cancel</a>
+            <button type="submit" class="ed-save">@(isNew ? "Create event" : "Save changes")</button>
+        </div>
+    }
+
+    @if (!isNew)
+    {
+        <div class="ed-card" style="margin-top:22px;">
+            <div class="ed-card-title">More</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                @using (Html.BeginForm("Copy", "Events", FormMethod.Post, new { data_busy = "Copying\u2026" }))
+                {
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="btn-ghost-sm">Duplicate this event</button>
+                }
+                @using (Html.BeginForm("Delete", "Events", FormMethod.Post, new
+                {
+                    data_confirm = "Delete '" + Model.Title + "'? It disappears for attendees and from the events list.",
+                    data_confirm_title = "Delete event?",
+                    data_confirm_ok = "Delete",
+                    data_busy = "Deleting\u2026"
+                }))
+                {
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="btn-ghost-sm" style="color:#b91c1c;border-color:#fecaca;">Delete event</button>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+<script>
+    (function () {
+        var TYPES = @Html.Raw(typesJs);
+        var fields = @Html.Raw(fieldsJson);
+        var OPTION_TYPES = ['radio', 'checkboxes', 'dropdown'];
+        var DBOPTION_TYPES = ['employee', 'department']; // options come from the database
+        var MAX_TYPES = ['text', 'textarea'];
+        var PLACEHOLDER_TYPES = ['text', 'textarea', 'email', 'phone', 'idnumber', 'number', 'dropdown', 'employee', 'department'];
+        var STARTER_OPTIONS = { radio: 'Option 1\nOption 2', checkboxes: 'Option 1\nOption 2', dropdown: 'Option 1\nOption 2' };
+
+        var list = document.getElementById('fbList');
+        var empty = document.getElementById('fbEmpty');
+        var countEl = document.getElementById('fieldCount');
+        var noEmail = document.getElementById('noEmailWarn');
+        var form = document.getElementById('eventForm');
+        var dirtyNote = document.getElementById('dirtyNote');
+        var dirty = false;
+
+        function markDirty() { dirty = true; dirtyNote.removeAttribute('hidden'); }
+        function typeLabel(v) { for (var i = 0; i < TYPES.length; i++) if (TYPES[i].value === v) return TYPES[i].label; return v; }
+        function el(tag, attrs, children) {
+            var e = document.createElement(tag);
+            for (var k in (attrs || {})) {
+                if (k === 'text') e.textContent = attrs[k];
+                else if (k === 'html') e.innerHTML = attrs[k];
+                else e.setAttribute(k, attrs[k]);
+            }
+            (children || []).forEach(function (c) { if (c) e.appendChild(c); });
+            return e;
+        }
+        var ICON = {
+            up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>',
+            down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
+            copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+            trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>'
+        };
+
+        function render(focusIndex) {
+            list.innerHTML = '';
+            fields.forEach(function (f, i) { list.appendChild(renderField(f, i)); });
+            empty.hidden = fields.length > 0;
+            countEl.textContent = fields.length + (fields.length === 1 ? ' field' : ' fields');
+            noEmail.hidden = fields.some(function (f) { return f.FieldType === 'email'; }) || fields.length === 0;
+            if (typeof focusIndex === 'number' && list.children[focusIndex]) {
+                var item = list.children[focusIndex];
+                item.classList.add('flash');
+                item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                var lbl = item.querySelector('.fb-label');
+                if (lbl) setTimeout(function () { lbl.focus(); lbl.select(); }, 250);
+            }
+        }
+
+        function renderField(f, i) {
+            var labelInput = el('input', { type: 'text', 'class': 'fb-label', maxlength: '200', placeholder: 'Question or label', 'aria-label': 'Field ' + (i + 1) + ' label' });
+            labelInput.value = f.Label || '';
+            labelInput.addEventListener('input', function () { f.Label = labelInput.value; labelInput.classList.remove('bad'); markDirty(); });
+
+            var typeSelect = el('select', { 'aria-label': 'Field ' + (i + 1) + ' type' });
+            TYPES.forEach(function (t) {
+                var o = el('option', { value: t.value, text: t.label });
+                if (t.value === f.FieldType) o.selected = true;
+                typeSelect.appendChild(o);
+            });
+            typeSelect.addEventListener('change', function () {
+                f.FieldType = typeSelect.value;
+                if (OPTION_TYPES.indexOf(f.FieldType) >= 0 && !(f.Options || '').trim()) f.Options = STARTER_OPTIONS[f.FieldType];
+                markDirty();
+                render();
+            });
+
+            var req = el('input', { type: 'checkbox' });
+            req.checked = !!f.IsRequired;
+            req.addEventListener('change', function () { f.IsRequired = req.checked; markDirty(); });
+            var reqLabel = el('label', { 'class': 'fb-req', title: 'People must answer this' }, [
+                el('span', { 'class': 'sw' }, [req, el('span')]),
+                el('span', { text: 'Required' })
+            ]);
+
+            function tool(name, title, onClick, disabled, extraClass) {
+                var b = el('button', { type: 'button', 'class': 'icon-btn' + (extraClass ? ' ' + extraClass : ''), title: title, 'aria-label': title, html: ICON[name] });
+                if (disabled) b.disabled = true;
+                b.addEventListener('click', onClick);
+                return b;
+            }
+            var tools = el('div', { 'class': 'fb-tools' }, [
+                tool('up', 'Move up', function () { move(i, -1); }, i === 0),
+                tool('down', 'Move down', function () { move(i, 1); }, i === fields.length - 1),
+                tool('copy', 'Duplicate', function () {
+                    var c = JSON.parse(JSON.stringify(f)); c.Id = 0; c.Label = (c.Label || '') + ' (copy)';
+                    fields.splice(i + 1, 0, c); markDirty(); render(i + 1);
+                }),
+                tool('trash', 'Remove field', function () {
+                    var name = (f.Label || 'this field').trim();
+                    var remove = function () { fields.splice(i, 1); markDirty(); render(); };
+                    if (window.fassetConfirm && f.Id) window.fassetConfirm('Remove "' + name + '" from the form? Answers already given are kept in Responses.', 'Remove', remove, true, 'Remove field?');
+                    else remove();
+                }, false, 'danger')
+            ]);
+
+            var head = el('div', { 'class': 'fb-head' }, [
+                el('span', { 'class': 'fb-num', text: String(i + 1) }), labelInput, typeSelect, reqLabel, tools
+            ]);
+
+            var body = el('div', { 'class': 'fb-body' });
+            if (OPTION_TYPES.indexOf(f.FieldType) >= 0) {
+                var opts = el('textarea', { 'class': 'fb-options', placeholder: 'One option per line' });
+                opts.value = f.Options || '';
+                opts.addEventListener('input', function () { f.Options = opts.value; opts.classList.remove('bad'); markDirty(); });
+                body.appendChild(el('div', { 'class': 'full' }, [el('label', { text: 'Options (one per line)' }), opts]));
+            }
+            if (PLACEHOLDER_TYPES.indexOf(f.FieldType) >= 0) {
+                var ph = el('input', { type: 'text', maxlength: '200', placeholder: f.FieldType === 'dropdown' ? 'Choose\u2026' : 'Example answer shown in grey' });
+                ph.value = f.Placeholder || '';
+                ph.addEventListener('input', function () { f.Placeholder = ph.value; markDirty(); });
+                body.appendChild(el('div', {}, [el('label', { text: f.FieldType === 'dropdown' ? 'First line of the list' : 'Placeholder' }), ph]));
+            }
+            if (MAX_TYPES.indexOf(f.FieldType) >= 0) {
+                var mx = el('input', { type: 'number', min: '1', max: '4000', placeholder: f.FieldType === 'textarea' ? '4000' : '500' });
+                mx.value = f.MaxLength || '';
+                mx.addEventListener('input', function () { var n = parseInt(mx.value, 10); f.MaxLength = isNaN(n) ? null : n; markDirty(); });
+                body.appendChild(el('div', {}, [el('label', { text: 'Max length (characters)' }), mx]));
+            }
+            var help = el('input', { type: 'text', maxlength: '400', placeholder: 'Extra guidance under the label (optional)' });
+            help.value = f.HelpText || '';
+            help.addEventListener('input', function () { f.HelpText = help.value; markDirty(); });
+            body.appendChild(el('div', { 'class': 'full' }, [el('label', { text: 'Help text' }), help]));
+
+            var checks = { email: 'Checked: must be a valid email address. Also used to stop the same person registering twice.', phone: 'Checked: must be a South African number (082 123 4567 or +27 82 123 4567).', idnumber: 'Checked: 13 digits, a real date of birth and a valid check digit.', number: 'Checked: must be a number.', toggle: 'Required means they must switch it on (e.g. "I will attend the lunch").', employee: 'A searchable dropdown of active staff, filled from the employee list. Nothing to type here.', department: 'A searchable dropdown of departments, filled from the departments list. Nothing to type here.' };
+            if (checks[f.FieldType]) body.appendChild(el('div', { 'class': 'full ed-hint', text: checks[f.FieldType] }));
+
+            return el('div', { 'class': 'fb-item' }, [head, body]);
+        }
+
+        function move(i, by) {
+            var j = i + by;
+            if (j < 0 || j >= fields.length) return;
+            var t = fields[i]; fields[i] = fields[j]; fields[j] = t;
+            markDirty(); render(j);
+        }
+
+        // "Add a field" buttons, one per type.
+        var add = document.getElementById('fbAdd');
+        TYPES.forEach(function (t) {
+            var b = el('button', { type: 'button', 'class': 'chip-btn', text: '+ ' + t.label });
+            b.addEventListener('click', function () {
+                fields.push({
+                    Id: 0, Label: t.value === 'email' ? 'Email' : t.value === 'phone' ? 'Phone' : t.value === 'idnumber' ? 'ID number' : t.value === 'employee' ? 'Employee' : t.value === 'department' ? 'Department' : '',
+                    FieldType: t.value, IsRequired: false, Placeholder: '', HelpText: '',
+                    Options: STARTER_OPTIONS[t.value] || '', MaxLength: null
+                });
+                markDirty(); render(fields.length - 1);
+            });
+            add.appendChild(b);
+        });
+
+        // Register window hint.
+        var startsAt = document.getElementById('startsAt'), endsAt = document.getElementById('endsAt'), hint = document.getElementById('windowHint');
+        function windowHint() {
+            var s = new Date(startsAt.value), e = new Date(endsAt.value);
+            if (isNaN(s) || isNaN(e)) { hint.textContent = ''; return; }
+            if (e <= s) { hint.textContent = 'Must be after the opening time.'; hint.style.color = '#b91c1c'; return; }
+            var mins = Math.round((e - s) / 60000), h = Math.floor(mins / 60), m = mins % 60;
+            hint.style.color = '';
+            hint.textContent = 'Open for ' + [h ? h + (h === 1 ? ' hour' : ' hours') : '', m ? m + ' min' : ''].filter(Boolean).join(' ') + '.';
+        }
+        startsAt.addEventListener('change', windowHint); endsAt.addEventListener('change', windowHint); windowHint();
+
+        form.addEventListener('input', function (e) { if (!e.target.closest('#fbList')) markDirty(); });
+
+        // Before saving: quick checks, then hand the fields to the server as JSON.
+        form.addEventListener('submit', function (e) {
+            var problem = null, focusEl = null;
+            var title = document.getElementById('title');
+            if (!title.value.trim()) { problem = 'Give the event a name.'; focusEl = title; }
+            else if (new Date(endsAt.value) <= new Date(startsAt.value)) { problem = 'The register must close after it opens.'; focusEl = endsAt; }
+            else if (!fields.length) { problem = 'Add at least one field to the form.'; }
+            else {
+                for (var i = 0; i < fields.length && !problem; i++) {
+                    var f = fields[i], item = list.children[i];
+                    if (!(f.Label || '').trim()) { problem = 'Field ' + (i + 1) + ' needs a label.'; focusEl = item.querySelector('.fb-label'); focusEl.classList.add('bad'); }
+                    else if (OPTION_TYPES.indexOf(f.FieldType) >= 0) {
+                        var n = (f.Options || '').split(/\r?\n/).filter(function (x) { return x.trim(); }).length;
+                        if (n < 2) { problem = '"' + f.Label.trim() + '" needs at least two options, one per line.'; focusEl = item.querySelector('.fb-options'); focusEl.classList.add('bad'); }
+                    }
+                }
+            }
+            if (problem) {
+                e.preventDefault();
+                e.stopImmediatePropagation(); // don't start the Saving spinner
+                if (window.fassetToast) window.fassetToast(problem, 'err');
+                if (focusEl) { focusEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(function () { focusEl.focus(); }, 250); }
+                return;
+            }
+            document.getElementById('fieldsJson').value = JSON.stringify(fields);
+            dirty = false;
+        }, true);
+
+        window.addEventListener('beforeunload', function (e) {
+            if (!dirty) return;
+            e.preventDefault();
+            e.returnValue = '';
+        });
+
+        render();
+    })();
+</script>
+
+@Html.Partial("_Toast")

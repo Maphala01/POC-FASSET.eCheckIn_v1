@@ -1,5 +1,7 @@
-﻿@{
-    ViewBag.Title = "Create Admin";
+﻿@using FASSET.eCheckIn_v1.Services
+@{
+    ViewBag.Title = "Create User";
+    var employees = (List<EmployeePickRow>)ViewBag.Employees;
 }
 <style>
     .create-admin-wrap {
@@ -62,10 +64,107 @@
         .admin-submit:hover {
             background: #14304f;
         }
+
+    .admin-field select {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        box-sizing: border-box;
+        background: #fff;
+    }
+
+    .admin-hint {
+        font-size: 12px;
+        color: #64748b;
+        margin-top: 4px;
+    }
+
+    .dept-list {
+        max-height: 220px;
+        overflow-y: auto;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 8px 12px;
+    }
+
+        .dept-list label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 400;
+            margin: 4px 0;
+        }
+
+        .dept-list input {
+            width: auto;
+        }
+
+    .pw-row {
+        display: flex;
+        gap: 8px;
+        align-items: stretch;
+    }
+
+    .pw-box {
+        position: relative;
+        flex: 1;
+    }
+
+        .pw-box input {
+            width: 100%;
+            padding-right: 42px !important;
+            box-sizing: border-box;
+        }
+
+    .pw-eye {
+        position: absolute;
+        right: 6px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 32px;
+        height: 32px;
+        border: none;
+        background: transparent;
+        color: #64748b;
+        border-radius: 6px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+    }
+
+        .pw-eye:hover {
+            background: #f1f5f9;
+            color: #1b3f6e;
+        }
+
+        .pw-eye svg {
+            width: 18px;
+            height: 18px;
+        }
+
+    .pw-generate {
+        flex-shrink: 0;
+        padding: 0 14px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #fff;
+        color: #1b3f6e;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+        .pw-generate:hover {
+            background: #f1f5f9;
+        }
 </style>
 
 <div class="create-admin-wrap">
-    <h2 class="mb-4">Create Admin</h2>
+    <p class="mb-2"><a href="@Url.Action("Logins", "Account")">&larr; All logins</a></p>
+    <h2 class="mb-4">Create User</h2>
 
     @if (ViewBag.ErrorMessage != null)
     {
@@ -81,20 +180,146 @@
         @Html.AntiForgeryToken()
 
         <div class="admin-field">
-            <label>Username</label>
-            <input type="text" name="username" required />
+            <label for="employeeId">Employee</label>
+            <select name="employeeId" id="employeeId" class="js-searchable" data-placeholder="Choose an employee&hellip;" data-search-placeholder="Search employees&hellip;">
+                <option value="" data-dept="">Not linked to an employee</option>
+                @foreach (var e in employees)
+                {
+                    <option value="@e.Id" data-dept="@e.DepartmentId" data-name="@e.Name">@e.Name@(string.IsNullOrEmpty(e.DepartmentName) ? "" : " (" + e.DepartmentName + ")")</option>
+                }
+            </select>
+            <div class="admin-hint">Picking someone fills in their department. Their username is made from their name unless you type one.</div>
         </div>
 
         <div class="admin-field">
-            <label>Password</label>
-            <input type="password" name="password" required />
+            <label for="usernameInput">Username <span style="font-weight:400;color:#64748b;">(optional)</span></label>
+            <input type="text" name="username" id="usernameInput" placeholder="e.g. thabo.mokoena" autocomplete="off" />
         </div>
 
         <div class="admin-field">
-            <label>Confirm Password</label>
-            <input type="password" name="confirmPassword" required />
+            <label for="passwordInput">Password <span style="font-weight:400;color:#64748b;">(optional)</span></label>
+            <div class="pw-row">
+                <div class="pw-box">
+                    <input type="password" name="password" id="passwordInput" autocomplete="new-password" />
+                    <button type="button" class="pw-eye" data-for="passwordInput" aria-label="Show password" title="Show password"></button>
+                </div>
+                <button type="button" class="pw-generate" id="generatePasswordBtn">Generate</button>
+            </div>
+            <div class="admin-hint">Leave blank and one is generated for you &mdash; it's shown once after you create the user.</div>
         </div>
 
-        <button type="submit" class="admin-submit">Create Admin</button>
+        <div class="admin-field">
+            <label for="confirmPasswordInput">Confirm Password</label>
+            <div class="pw-box">
+                <input type="password" name="confirmPassword" id="confirmPasswordInput" autocomplete="new-password" />
+                <button type="button" class="pw-eye" data-for="confirmPasswordInput" aria-label="Show password" title="Show password"></button>
+            </div>
+        </div>
+
+        <div class="admin-field">
+            <label for="roleSelect">Role</label>
+            <select name="role" id="roleSelect" required>
+                <option value="">Choose a role&hellip;</option>
+                @foreach (string r in (IEnumerable<string>)ViewBag.Roles)
+                {
+                    <option value="@r">@r</option>
+                }
+            </select>
+            <div class="admin-hint">
+                Admin: ICT, full access. Executive: CEO's office, all departments.
+                Manager: what the access matrix gives their department.
+                LLC: only the departments ticked below.
+            </div>
+        </div>
+
+        <div class="admin-field" id="homeDeptField">
+            <label for="homeDepartmentId">Their department</label>
+            <select name="homeDepartmentId" id="homeDepartmentId">
+                <option value="">Choose a department&hellip;</option>
+                @foreach (var d in (IEnumerable<KeyValuePair<int, string>>)ViewBag.DepartmentOptions)
+                {
+                    <option value="@d.Key">@d.Value</option>
+                }
+            </select>
+            <div class="admin-hint">For a Manager this decides what they see, e.g. CFO's Office sees Finance and CFO's Office.</div>
+        </div>
+
+        <div class="admin-field" id="deptField">
+            <label id="deptFieldLabel">Departments they can see</label>
+            <div class="dept-list">
+                @foreach (var d in (IEnumerable<KeyValuePair<int, string>>)ViewBag.DepartmentOptions)
+                {
+                    <label><input type="checkbox" name="departmentIds" value="@d.Key" /> @d.Value</label>
+                }
+            </div>
+        </div>
+
+        <button type="submit" class="admin-submit">Create User</button>
     }
 </div>
+
+<script>
+    (function () {
+        var role = document.getElementById('roleSelect');
+        var field = document.getElementById('deptField');
+        var label = document.getElementById('deptFieldLabel');
+        var home = document.getElementById('homeDeptField');
+        function sync() {
+            var needs = role.value === 'Manager' || role.value === 'LLC';
+            field.style.display = needs ? '' : 'none';
+            home.style.display = role.value ? '' : 'none';
+            label.textContent = role.value === 'Manager'
+                ? 'Extra departments (optional, on top of the matrix)'
+                : 'Departments they can see';
+        }
+        role.addEventListener('change', sync);
+        sync();
+
+        // Employee picker: picking someone fills in their department.
+        var emp = document.getElementById('employeeId');
+        var homeSelect = document.getElementById('homeDepartmentId');
+        emp.addEventListener('change', function () {
+            var opt = emp.options[emp.selectedIndex];
+            var dept = opt ? opt.getAttribute('data-dept') : '';
+            if (dept) {
+                homeSelect.value = dept;
+                homeSelect.dispatchEvent(new Event('change'));
+            }
+        });
+
+        // Show / hide password (eye inside each box).
+        var EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+        var EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0112 19c-7 0-11-7-11-7a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 7 11 7a18.5 18.5 0 01-2.16 3.19M1 1l22 22" stroke-linecap="round"/><path d="M14.12 14.12a3 3 0 11-4.24-4.24"/></svg>';
+        function setVisible(btn, visible) {
+            var input = document.getElementById(btn.getAttribute('data-for'));
+            input.type = visible ? 'text' : 'password';
+            btn.innerHTML = visible ? EYE_OFF : EYE;
+            btn.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+            btn.title = visible ? 'Hide password' : 'Show password';
+        }
+        var eyes = document.querySelectorAll('.pw-eye');
+        eyes.forEach(function (btn) {
+            setVisible(btn, false);
+            btn.addEventListener('click', function () {
+                setVisible(btn, document.getElementById(btn.getAttribute('data-for')).type === 'password');
+            });
+        });
+
+        // Generate: a 12-character password (no look-alike characters),
+        // filled into both boxes and shown so it can be copied.
+        document.getElementById('generatePasswordBtn').addEventListener('click', function () {
+            var letters = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz', digits = '23456789', all = letters + digits;
+            var bytes = new Uint32Array(14);
+            window.crypto.getRandomValues(bytes);
+            var pw = '';
+            for (var i = 0; i < 12; i++) pw += all[bytes[i] % all.length];
+            var pos = bytes[12] % 12;
+            pw = pw.substring(0, pos) + digits[bytes[13] % digits.length] + pw.substring(pos + 1);
+            document.getElementById('passwordInput').value = pw;
+            document.getElementById('confirmPasswordInput').value = pw;
+            eyes.forEach(function (btn) { setVisible(btn, true); });
+        });
+    })();
+</script>
+
+@Html.Partial("_SearchableSelect")

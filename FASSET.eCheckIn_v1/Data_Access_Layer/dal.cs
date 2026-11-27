@@ -304,12 +304,18 @@ namespace FASSET.eCheckIn_v1.Data_Access_Layer
 
             using (SqlConnection connection = new SqlConnection(_connectionString))
             {
+                // DepartmentName is resolved the same way as
+                // GetCheckInReportData (numeric codes -> Departments name),
+                // so department filters and role scoping match on both sides.
                 string sql = @"
                     SELECT
-                        s.EmployeeId, e.Name AS EmployeeName, s.ScheduleDate, s.HostLocation
-                    FROM [dbo].Schedules s 
+                        s.EmployeeId, e.Name AS EmployeeName, s.ScheduleDate, s.HostLocation,
+                        COALESCE(d.DepartmentName, e.DepartmentName) AS DepartmentName
+                    FROM [dbo].Schedules s
                     JOIN [dbo].[Employees] e ON e.Id = s.EmployeeId
-                    WHERE s.ScheduleDate >= @StartDate AND s.ScheduleDate < @EndDateExclusive AND s.IsVacant = 0 AND s.IsPublicHoliday = 0 AND (@Department IS NULL OR e.DepartmentName = @Department)";
+                    LEFT JOIN [dbo].[Departments] d ON TRY_CAST(e.DepartmentName AS INT) = d.Id
+                    WHERE s.ScheduleDate >= @StartDate AND s.ScheduleDate < @EndDateExclusive AND s.IsVacant = 0 AND s.IsPublicHoliday = 0
+                      AND (@Department IS NULL OR COALESCE(d.DepartmentName, e.DepartmentName) = @Department)";
 
                 var command = new SqlCommand(sql, connection);
                 command.Parameters.AddWithValue("@StartDate", startDate.Date);
@@ -325,7 +331,8 @@ namespace FASSET.eCheckIn_v1.Data_Access_Layer
                         EmployeeId = Convert.ToInt32(reader["EmployeeId"]),
                         EmployeeName = reader["EmployeeName"] as string,
                         ScheduleDate = Convert.ToDateTime(reader["ScheduleDate"]),
-                        HostLocation = reader["HostLocation"] as string
+                        HostLocation = reader["HostLocation"] as string,
+                        DepartmentName = reader["DepartmentName"] as string
                     });
                 }
             }
@@ -1205,19 +1212,539 @@ namespace FASSET.eCheckIn_v1.Data_Access_Layer
             }
         }
 
-        public void InsertAdmin(string username, string passwordHash)
+        // ---- Role-based report access (needs SQL/001_role_based_access.sql) ----
+
+        // True once SQL/005_manager_own_access.sql has added
+        // Admins.CustomAccess and Admins.SeesAllDepartments. Until then the
+        // code works exactly as before (no per-person access), so sign-in
+        // never breaks if the app is deployed before the script is run.
+        private static volatile bool _accessColumnsFound;
+
+        private bool HasAccessColumns(SqlConnection openConnection, SqlTransaction tx = null)
+        {
+            if (_accessColumnsFound) return true;
+            var check = new SqlCommand(
+                "SELECT CASE WHEN COL_LENGTH('dbo.Admins','CustomAccess') IS NOT NULL AND COL_LENGTH('dbo.Admins','SeesAllDepartments') IS NOT NULL THEN 1 ELSE 0 END",
+                openConnection, tx);
+            bool found = Convert.ToInt32(check.ExecuteScalar()) == 1;
+            if (found) _accessColumnsFound = true;
+            return found;
+        }
+
+        // A user's role plus the departments they may report on, or null if
+        // the username isn't in dbo.Admins. Department names come from the
+        // Departments table, matching what the reports show.
+        //
+        // What a user sees (needs SQL/003_department_access_matrix.sql):
+        //   Admin, Executive - everything.
+        //   Manager - by default, whatever the access matrix
+        //             (dbo.DepartmentViewMatrix) gives their home department,
+        //             e.g. CFO's Office -> Finance + CFO's Office, HR -> all.
+        //             With no matrix rows for their department they see just
+        //             their own. Plus any extra departments ticked for them.
+        //             With their OWN access (Admins.CustomAccess = 1, SQL/005)
+        //             the matrix is ignored: they see all departments
+        //             (SeesAllDepartments = 1) or exactly the ticked ones
+        //             (their own department if none are ticked).
+        //   LLC     - only the departments ticked for them.
+        public AdminAccess GetAdminAccess(string username)
+        {
+            using (SqlConnection connection = new SqlConnection(_connectionString))
+            {
+                connection.Open();
+                bool hasAccessColumns = HasAccessColumns(connection);
+
+                var userCommand = new SqlCommand(
+                    @"SELECT a.Role, a.HomeDepartmentId, hd.DepartmentName AS HomeDepartmentName"
+                    + (hasAccessColumns ? ", a.CustomAccess, a.SeesAllDepartments" : ", CAST(0 AS BIT) AS CustomAccess, CAST(0 AS BIT) AS SeesAllDepartments")
+                    + @" FROM [dbo].[Admins] a
+                      LEFT JOIN [dbo].[Departments] hd ON hd.Id = a.HomeDepartmentId
+                      WHERE a.Username = @Username",
+                    connection);
+                userCommand.Parameters.AddWithValue("@Username", username);
+
+                string role = null;
+                int? homeDepartmentId = null;
+                string homeDepartmentName = null;
+                bool customAccess = false;
+                bool seesAll = false;
+                using (var reader = userCommand.ExecuteReader())
+                {
+                    if (!reader.Read()) return null;
+                    role = reader["Role"] == DBNull.Value ? null : AppRoles.Normalize(reader["Role"].ToString().Trim());
+                    homeDepartmentId = reader["HomeDepartmentId"] == DBNull.Value ? (int?)null : Convert.ToInt32(reader["HomeDepartmentId"]);
+                    homeDepartmentName = reader["HomeDepartmentName"] as string;
+                    customAccess = reader["CustomAccess"] != DBNull.Value && Convert.ToBoolean(reader["CustomAccess"]);
+                    seesAll = reader["SeesAllDepartments"] != DBNull.Value && Convert.ToBoolean(reader["SeesAllDepartments"]);
+                }
+
+                var access = new AdminAccess
+                {
+                    Username = username,
+                    // An unrecognised or empty role gets no access at all.
+                    Role = role,
+                    HomeDepartmentName = homeDepartmentName,
+                    Departments = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                };
+
+                // Departments ticked for this user (LLC, a Manager's own
+                // access list, or extras on top of a Manager's matrix row).
+                var deptCommand = new SqlCommand(
+                    @"SELECT d.DepartmentName
+                      FROM [dbo].[AdminDepartmentScope] s
+                      JOIN [dbo].[Departments] d ON d.Id = s.DepartmentId
+                      WHERE s.Username = @Username",
+                    connection);
+                deptCommand.Parameters.AddWithValue("@Username", username);
+                using (var reader = deptCommand.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        if (reader["DepartmentName"] != DBNull.Value)
+                            access.Departments.Add(reader["DepartmentName"].ToString().Trim());
+                    }
+                }
+
+                if (AppRoles.UsesDepartmentAccess(role) && customAccess)
+                {
+                    // Their own access list replaces the matrix.
+                    if (seesAll)
+                        access.AllDepartments = true;
+                    else if (access.Departments.Count == 0 && !string.IsNullOrWhiteSpace(homeDepartmentName))
+                        access.Departments.Add(homeDepartmentName.Trim());
+                }
+                else if (AppRoles.UsesDepartmentAccess(role) && homeDepartmentId.HasValue)
+                {
+                    // Department default: the access matrix for their home department.
+                    var matrixCommand = new SqlCommand(
+                        @"SELECT m.VisibleDepartmentId, d.DepartmentName
+                          FROM [dbo].[DepartmentViewMatrix] m
+                          LEFT JOIN [dbo].[Departments] d ON d.Id = m.VisibleDepartmentId
+                          WHERE m.DepartmentId = @DepartmentId",
+                        connection);
+                    matrixCommand.Parameters.AddWithValue("@DepartmentId", homeDepartmentId.Value);
+                    bool anyMatrixRow = false;
+                    using (var reader = matrixCommand.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            anyMatrixRow = true;
+                            if (reader["VisibleDepartmentId"] == DBNull.Value)
+                                access.AllDepartments = true; // matrix says "All"
+                            else if (reader["DepartmentName"] != DBNull.Value)
+                                access.Departments.Add(reader["DepartmentName"].ToString().Trim());
+                        }
+                    }
+
+                    if (!anyMatrixRow && !string.IsNullOrWhiteSpace(homeDepartmentName))
+                        access.Departments.Add(homeDepartmentName.Trim());
+                }
+
+                return access;
+            }
+        }
+
+        // ---- User management (Account/Users) ----
+
+        public List<AdminUserRow> GetAdminUsers()
+        {
+            var users = new Dictionary<string, AdminUserRow>(StringComparer.OrdinalIgnoreCase);
+            using (SqlConnection connection = new SqlConnection(_connectionString))
+            {
+                connection.Open();
+                bool hasAccessColumns = HasAccessColumns(connection);
+                var command = new SqlCommand(
+                    @"SELECT a.Username, a.Role, a.HomeDepartmentId, hd.DepartmentName AS HomeDepartmentName,
+                             a.EmployeeId, e.Name AS EmployeeName"
+                    + (hasAccessColumns ? ", a.CustomAccess, a.SeesAllDepartments" : ", CAST(0 AS BIT) AS CustomAccess, CAST(0 AS BIT) AS SeesAllDepartments")
+                    + @" FROM [dbo].[Admins] a
+                      LEFT JOIN [dbo].[Departments] hd ON hd.Id = a.HomeDepartmentId
+                      LEFT JOIN [dbo].[Employees] e ON e.Id = a.EmployeeId
+                      ORDER BY a.Username",
+                    connection);
+                using (var reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        var row = new AdminUserRow
+                        {
+                            Username = reader["Username"].ToString(),
+                            Role = reader["Role"] == DBNull.Value ? null : reader["Role"].ToString(),
+                            HomeDepartmentId = reader["HomeDepartmentId"] == DBNull.Value ? (int?)null : Convert.ToInt32(reader["HomeDepartmentId"]),
+                            HomeDepartmentName = reader["HomeDepartmentName"] as string,
+                            EmployeeId = reader["EmployeeId"] == DBNull.Value ? (int?)null : Convert.ToInt32(reader["EmployeeId"]),
+                            EmployeeName = reader["EmployeeName"] as string,
+                            CustomAccess = reader["CustomAccess"] != DBNull.Value && Convert.ToBoolean(reader["CustomAccess"]),
+                            SeesAllDepartments = reader["SeesAllDepartments"] != DBNull.Value && Convert.ToBoolean(reader["SeesAllDepartments"])
+                        };
+                        users[row.Username] = row;
+                    }
+                }
+
+                var scope = new SqlCommand(
+                    @"SELECT s.Username, s.DepartmentId, d.DepartmentName
+                      FROM [dbo].[AdminDepartmentScope] s
+                      JOIN [dbo].[Departments] d ON d.Id = s.DepartmentId
+                      ORDER BY d.DepartmentName",
+                    connection);
+                using (var reader = scope.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        AdminUserRow row;
+                        if (users.TryGetValue(reader["Username"].ToString(), out row))
+                        {
+                            row.ExtraDepartmentIds.Add(Convert.ToInt32(reader["DepartmentId"]));
+                            row.ExtraDepartmentNames.Add(reader["DepartmentName"].ToString());
+                        }
+                    }
+                }
+            }
+            return users.Values.OrderBy(u => u.Username, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        public AdminUserRow GetAdminUser(string username)
+        {
+            return GetAdminUsers().FirstOrDefault(u => string.Equals(u.Username, username, StringComparison.OrdinalIgnoreCase));
+        }
+
+        public int CountAdminsWithRole(string role)
+        {
+            using (SqlConnection connection = new SqlConnection(_connectionString))
+            {
+                var command = new SqlCommand("SELECT COUNT(1) FROM [dbo].[Admins] WHERE Role = @Role", connection);
+                command.Parameters.AddWithValue("@Role", role);
+                connection.Open();
+                return Convert.ToInt32(command.ExecuteScalar());
+            }
+        }
+
+        // Role, home department and ticked departments, in one transaction.
+        // customAccess / seesAll (SQL/005): null leaves them as they are.
+        public void UpdateAdminUser(string username, string role, int? homeDepartmentId, IEnumerable<int> extraDepartmentIds, int? employeeId,
+            bool? customAccess = null, bool? seesAll = null)
+        {
+            using (SqlConnection connection = new SqlConnection(_connectionString))
+            {
+                connection.Open();
+                bool hasAccessColumns = HasAccessColumns(connection);
+                using (var tx = connection.BeginTransaction())
+                {
+                    var update = new SqlCommand(
+                        "UPDATE [dbo].[Admins] SET Role = @Role, HomeDepartmentId = @Home, EmployeeId = @EmployeeId WHERE Username = @Username",
+                        connection, tx);
+                    update.Parameters.AddWithValue("@Role", role);
+                    update.Parameters.AddWithValue("@Home", (object)homeDepartmentId ?? DBNull.Value);
+                    update.Parameters.AddWithValue("@EmployeeId", (object)employeeId ?? DBNull.Value);
+                    update.Parameters.AddWithValue("@Username", username);
+                    update.ExecuteNonQuery();
+
+                    if (hasAccessColumns && (customAccess.HasValue || seesAll.HasValue))
+                    {
+                        var flags = new SqlCommand(
+                            @"UPDATE [dbo].[Admins]
+                              SET CustomAccess = COALESCE(@Custom, CustomAccess),
+                                  SeesAllDepartments = COALESCE(@SeesAll, SeesAllDepartments)
+                              WHERE Username = @Username",
+                            connection, tx);
+                        flags.Parameters.Add("@Custom", SqlDbType.Bit).Value = customAccess.HasValue ? (object)customAccess.Value : DBNull.Value;
+                        flags.Parameters.Add("@SeesAll", SqlDbType.Bit).Value = seesAll.HasValue ? (object)seesAll.Value : DBNull.Value;
+                        flags.Parameters.AddWithValue("@Username", username);
+                        flags.ExecuteNonQuery();
+                    }
+
+                    ReplaceDepartmentScope(connection, tx, username, extraDepartmentIds);
+                    tx.Commit();
+                }
+            }
+        }
+
+        // One Manager's access: their department's default (customAccess =
+        // false, which also clears any ticked departments), or their own
+        // list - all departments, or exactly the ticked ones.
+        // Needs SQL/005_manager_own_access.sql; returns false without it.
+        public bool SaveManagerAccess(string username, bool customAccess, bool seesAll, IEnumerable<int> departmentIds)
+        {
+            using (SqlConnection connection = new SqlConnection(_connectionString))
+            {
+                connection.Open();
+                if (!HasAccessColumns(connection)) return false;
+                using (var tx = connection.BeginTransaction())
+                {
+                    var flags = new SqlCommand(
+                        "UPDATE [dbo].[Admins] SET CustomAccess = @Custom, SeesAllDepartments = @SeesAll WHERE Username = @Username",
+                        connection, tx);
+                    flags.Parameters.Add("@Custom", SqlDbType.Bit).Value = customAccess;
+                    flags.Parameters.Add("@SeesAll", SqlDbType.Bit).Value = customAccess && seesAll;
+                    flags.Parameters.AddWithValue("@Username", username);
+                    flags.ExecuteNonQuery();
+
+                    ReplaceDepartmentScope(connection, tx, username,
+                        customAccess && !seesAll ? departmentIds : Enumerable.Empty<int>());
+                    tx.Commit();
+                }
+            }
+            return true;
+        }
+
+        private static void ReplaceDepartmentScope(SqlConnection connection, SqlTransaction tx, string username, IEnumerable<int> departmentIds)
+        {
+            var clear = new SqlCommand("DELETE FROM [dbo].[AdminDepartmentScope] WHERE Username = @Username", connection, tx);
+            clear.Parameters.AddWithValue("@Username", username);
+            clear.ExecuteNonQuery();
+
+            foreach (int departmentId in (departmentIds ?? Enumerable.Empty<int>()).Distinct())
+            {
+                var insert = new SqlCommand(
+                    "INSERT INTO [dbo].[AdminDepartmentScope] (Username, DepartmentId) VALUES (@Username, @DepartmentId)",
+                    connection, tx);
+                insert.Parameters.AddWithValue("@Username", username);
+                insert.Parameters.AddWithValue("@DepartmentId", departmentId);
+                insert.ExecuteNonQuery();
+            }
+        }
+
+        public void SetAdminPassword(string username, string passwordHash)
         {
             using (SqlConnection connection = new SqlConnection(_connectionString))
             {
                 var command = new SqlCommand(
-                    "INSERT INTO [dbo].[Admins] (Username, PasswordHash) VALUES (@Username, @PasswordHash)",
+                    "UPDATE [dbo].[Admins] SET PasswordHash = @Hash WHERE Username = @Username",
                     connection);
+                command.Parameters.AddWithValue("@Hash", passwordHash);
                 command.Parameters.AddWithValue("@Username", username);
-                command.Parameters.AddWithValue("@PasswordHash", passwordHash);
-
                 connection.Open();
                 command.ExecuteNonQuery();
             }
+        }
+
+        public void DeleteAdminUser(string username)
+        {
+            using (SqlConnection connection = new SqlConnection(_connectionString))
+            {
+                connection.Open();
+                using (var tx = connection.BeginTransaction())
+                {
+                    var scope = new SqlCommand("DELETE FROM [dbo].[AdminDepartmentScope] WHERE Username = @Username", connection, tx);
+                    scope.Parameters.AddWithValue("@Username", username);
+                    scope.ExecuteNonQuery();
+
+                    var admin = new SqlCommand("DELETE FROM [dbo].[Admins] WHERE Username = @Username", connection, tx);
+                    admin.Parameters.AddWithValue("@Username", username);
+                    admin.ExecuteNonQuery();
+
+                    tx.Commit();
+                }
+            }
+        }
+
+        // Active employees for the "pick a person" lists (Create User and
+        // the matrix's Add manager). The Employees table has some people
+        // twice (duplicate records); each name is listed once, using the
+        // lowest Id. DepartmentId is their department resolved to
+        // dbo.Departments (numeric codes and names both handled), or null.
+        public List<EmployeePickRow> GetEmployeesForPicker()
+        {
+            var result = new List<EmployeePickRow>();
+            using (SqlConnection connection = new SqlConnection(_connectionString))
+            {
+                var command = new SqlCommand(
+                    @"WITH emp AS (
+                          SELECT e.Id, LTRIM(RTRIM(e.Name)) AS Name,
+                                 COALESCE(code.Id, byName.Id) AS DepartmentId,
+                                 COALESCE(code.DepartmentName, byName.DepartmentName, e.DepartmentName) AS DepartmentName,
+                                 ROW_NUMBER() OVER (PARTITION BY LTRIM(RTRIM(e.Name)) ORDER BY e.Id) AS rn
+                          FROM [dbo].[Employees] e
+                          LEFT JOIN [dbo].[Departments] code ON TRY_CAST(e.DepartmentName AS INT) = code.Id
+                          LEFT JOIN [dbo].[Departments] byName ON TRY_CAST(e.DepartmentName AS INT) IS NULL
+                                                               AND byName.DepartmentName = LTRIM(RTRIM(e.DepartmentName))
+                          WHERE e.IsActive = 1 AND e.Name IS NOT NULL AND LTRIM(RTRIM(e.Name)) <> ''
+                      )
+                      SELECT Id, Name, DepartmentId, DepartmentName FROM emp WHERE rn = 1 ORDER BY Name",
+                    connection);
+                connection.Open();
+                using (var reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        result.Add(new EmployeePickRow
+                        {
+                            Id = Convert.ToInt32(reader["Id"]),
+                            Name = reader["Name"].ToString(),
+                            DepartmentId = reader["DepartmentId"] == DBNull.Value ? (int?)null : Convert.ToInt32(reader["DepartmentId"]),
+                            DepartmentName = reader["DepartmentName"] as string
+                        });
+                    }
+                }
+            }
+            return result;
+        }
+
+        // The department access matrix: one row for EVERY department in
+        // dbo.Departments, with what a Manager there can see. Departments
+        // with no rules yet come back with HasRules = false (they see only
+        // their own department).
+        public List<DepartmentViewRow> GetDepartmentViewMatrix()
+        {
+            var rows = new Dictionary<int, DepartmentViewRow>();
+            using (SqlConnection connection = new SqlConnection(_connectionString))
+            {
+                connection.Open();
+
+                var departments = new SqlCommand(
+                    "SELECT Id, DepartmentName FROM [dbo].[Departments] ORDER BY DepartmentName",
+                    connection);
+                using (var reader = departments.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        int id = Convert.ToInt32(reader["Id"]);
+                        rows[id] = new DepartmentViewRow { DepartmentId = id, DepartmentName = reader["DepartmentName"].ToString() };
+                    }
+                }
+
+                var matrix = new SqlCommand(
+                    @"SELECT m.DepartmentId, m.VisibleDepartmentId, vis.DepartmentName AS VisibleName
+                      FROM [dbo].[DepartmentViewMatrix] m
+                      LEFT JOIN [dbo].[Departments] vis ON vis.Id = m.VisibleDepartmentId
+                      ORDER BY vis.DepartmentName",
+                    connection);
+                using (var reader = matrix.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        DepartmentViewRow row;
+                        if (!rows.TryGetValue(Convert.ToInt32(reader["DepartmentId"]), out row)) continue;
+                        row.HasRules = true;
+                        if (reader["VisibleDepartmentId"] == DBNull.Value)
+                        {
+                            row.SeesAll = true;
+                        }
+                        else if (reader["VisibleName"] != DBNull.Value)
+                        {
+                            row.VisibleDepartmentIds.Add(Convert.ToInt32(reader["VisibleDepartmentId"]));
+                            row.VisibleDepartments.Add(reader["VisibleName"].ToString());
+                        }
+                    }
+                }
+            }
+            return rows.Values.OrderBy(r => r.DepartmentName).ToList();
+        }
+
+        // Replaces one department's row of the matrix. seesAll stores the
+        // single "All departments" rule; otherwise one rule per ticked
+        // department. Nothing ticked clears the rules, so a Manager there
+        // falls back to seeing only their own department.
+        public void SaveDepartmentAccess(int departmentId, bool seesAll, IEnumerable<int> visibleDepartmentIds)
+        {
+            using (SqlConnection connection = new SqlConnection(_connectionString))
+            {
+                connection.Open();
+                using (var tx = connection.BeginTransaction())
+                {
+                    var clear = new SqlCommand("DELETE FROM [dbo].[DepartmentViewMatrix] WHERE DepartmentId = @DepartmentId", connection, tx);
+                    clear.Parameters.AddWithValue("@DepartmentId", departmentId);
+                    clear.ExecuteNonQuery();
+
+                    var ids = seesAll
+                        ? new List<int?> { null }
+                        : (visibleDepartmentIds ?? Enumerable.Empty<int>()).Distinct().Select(id => (int?)id).ToList();
+
+                    foreach (var visibleId in ids)
+                    {
+                        var insert = new SqlCommand(
+                            "INSERT INTO [dbo].[DepartmentViewMatrix] (DepartmentId, VisibleDepartmentId) VALUES (@DepartmentId, @VisibleId)",
+                            connection, tx);
+                        insert.Parameters.AddWithValue("@DepartmentId", departmentId);
+                        insert.Parameters.AddWithValue("@VisibleId", (object)visibleId ?? DBNull.Value);
+                        insert.ExecuteNonQuery();
+                    }
+
+                    tx.Commit();
+                }
+            }
+        }
+
+        // Every department with its Id, for the role/department picker on
+        // Account/CreateAdmin.
+        public List<KeyValuePair<int, string>> GetDepartmentIdNames()
+        {
+            var result = new List<KeyValuePair<int, string>>();
+            using (SqlConnection connection = new SqlConnection(_connectionString))
+            {
+                var command = new SqlCommand(
+                    "SELECT Id, DepartmentName FROM [dbo].[Departments] ORDER BY DepartmentName ASC",
+                    connection);
+                connection.Open();
+                using (var reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        result.Add(new KeyValuePair<int, string>(
+                            Convert.ToInt32(reader["Id"]), reader["DepartmentName"].ToString()));
+                    }
+                }
+            }
+            return result;
+        }
+
+        // Creates a user with a role and (for LLC/Manager) their departments,
+        // in one transaction so a half-created user can't be left behind.
+        public void InsertAdmin(string username, string passwordHash, string role, int? homeDepartmentId, IEnumerable<int> departmentIds, int? employeeId)
+        {
+            using (SqlConnection connection = new SqlConnection(_connectionString))
+            {
+                connection.Open();
+                using (var tx = connection.BeginTransaction())
+                {
+                    var command = new SqlCommand(
+                        "INSERT INTO [dbo].[Admins] (Username, PasswordHash, Role, HomeDepartmentId, EmployeeId) VALUES (@Username, @PasswordHash, @Role, @Home, @EmployeeId)",
+                        connection, tx);
+                    command.Parameters.AddWithValue("@EmployeeId", (object)employeeId ?? DBNull.Value);
+                    command.Parameters.AddWithValue("@Username", username);
+                    command.Parameters.AddWithValue("@PasswordHash", passwordHash);
+                    command.Parameters.AddWithValue("@Role", role);
+                    command.Parameters.AddWithValue("@Home", (object)homeDepartmentId ?? DBNull.Value);
+                    command.ExecuteNonQuery();
+
+                    foreach (int departmentId in (departmentIds ?? Enumerable.Empty<int>()).Distinct())
+                    {
+                        var scope = new SqlCommand(
+                            "INSERT INTO [dbo].[AdminDepartmentScope] (Username, DepartmentId) VALUES (@Username, @DepartmentId)",
+                            connection, tx);
+                        scope.Parameters.AddWithValue("@Username", username);
+                        scope.Parameters.AddWithValue("@DepartmentId", departmentId);
+                        scope.ExecuteNonQuery();
+                    }
+
+                    tx.Commit();
+                }
+            }
+        }
+
+        // Employee Id -> reporting department name (numeric codes resolved
+        // via Departments), used to check a user may see one employee's
+        // history and to scope the staff directory.
+        public Dictionary<int, string> GetEmployeeReportingDepartments()
+        {
+            var result = new Dictionary<int, string>();
+            using (SqlConnection connection = new SqlConnection(_connectionString))
+            {
+                var command = new SqlCommand(
+                    @"SELECT e.Id, COALESCE(d.DepartmentName, e.DepartmentName) AS DepartmentName
+                      FROM [dbo].[Employees] e
+                      LEFT JOIN [dbo].[Departments] d ON TRY_CAST(e.DepartmentName AS INT) = d.Id",
+                    connection);
+                connection.Open();
+                using (var reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        result[Convert.ToInt32(reader["Id"])] = reader["DepartmentName"] as string;
+                    }
+                }
+            }
+            return result;
         }
 
         // Logs an application-layer error (e.g. an unhandled exception

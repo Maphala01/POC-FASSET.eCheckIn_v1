@@ -1,0 +1,135 @@
+﻿@* Styles for the public event pages (Welcome, Events, the form, Thanks).
+    They sit inside the site's normal layout - same nav, animated
+    background, white card and "FASSET is ..." line as the QR page. *@
+<style>
+    .evp {
+        max-width: 640px;
+        margin: 0 auto;
+        color: #0f172a;
+    }
+
+        .evp *, .evp *::before, .evp *::after {
+            box-sizing: border-box;
+        }
+
+    .evp-back {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13.5px;
+        color: #1b3f6e;
+        text-decoration: none;
+        margin-bottom: 14px;
+    }
+
+        .evp-back:hover {
+            text-decoration: underline;
+            color: #14304f;
+        }
+
+    .evp-foot {
+        text-align: center;
+        color: #64748b;
+        font-size: 12.5px;
+        margin: 18px 0 0;
+    }
+
+    .ev-section + .ev-section {
+        margin-top: 22px;
+        padding-top: 22px;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    .ev-h1 {
+        font-size: 22px;
+        font-weight: 700;
+        margin: 0 0 6px;
+        line-height: 1.25;
+    }
+
+    .ev-sub {
+        font-size: 14px;
+        color: #475569;
+        margin: 0 0 18px;
+        line-height: 1.5;
+    }
+
+    .ev-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        font-size: 13px;
+        color: #475569;
+        margin: 0 0 6px;
+    }
+
+        .ev-meta span {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .ev-meta svg {
+            width: 15px;
+            height: 15px;
+            flex: 0 0 auto;
+            color: #1b3f6e;
+        }
+
+    .ev-btn {
+        display: block;
+        width: 100%;
+        text-align: center;
+        border: none;
+        border-radius: 12px;
+        padding: 15px 18px;
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        font-family: inherit;
+        background: #1b3f6e;
+        color: #fff;
+    }
+
+        .ev-btn:hover {
+            background: #14304f;
+            color: #fff;
+            text-decoration: none;
+        }
+
+        .ev-btn:disabled {
+            opacity: .8;
+            cursor: progress;
+        }
+
+    .ev-spinner {
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        margin-right: 8px;
+        vertical-align: -3px;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: ev-spin .7s linear infinite;
+    }
+
+    @@keyframes ev-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .body-content {
+        box-sizing: border-box;
+    }
+
+    @@media (max-width: 600px) {
+        .body-content {
+            padding: 20px 16px;
+            margin: 16px 12px 20px;
+            width: auto;
+        }
+    }
+</style>

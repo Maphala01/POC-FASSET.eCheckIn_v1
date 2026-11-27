@@ -1,7 +1,9 @@
 ﻿using System;
+using System.Linq;
 using System.Threading;
 using System.Web.Hosting;
 using FASSET.eCheckIn_v1.Data_Access_Layer;
+using FASSET.eCheckIn_v1.Models;
 
 namespace FASSET.eCheckIn_v1.Services
 {
@@ -16,9 +18,16 @@ namespace FASSET.eCheckIn_v1.Services
 
         // Set when syncing is blocked by a setup problem (not by any one check-in).
         public string Message { get; set; }
+
+        // Event registrations made while the database was down.
+        public int EventsSynced { get; set; }
+        public int EventsAlreadyThere { get; set; }
+        public int EventsFailed { get; set; }
+        public int EventsPendingAfter { get; set; }
     }
 
-    // Drains the offline queue into mst_dailyCheckIn_tbl. Triggered three ways:
+    // Drains the offline queues: check-ins into mst_dailyCheckIn_tbl, then
+    // event registrations into dbo.EventRegistrations. Triggered three ways:
     //   1. right after any successful live check-in (proof the DB is back),
     //   2. a self-stopping timer that starts when something is queued,
     //   3. the "Sync now" button on the Settings page.
@@ -37,6 +46,7 @@ namespace FASSET.eCheckIn_v1.Services
             {
                 result.Skipped = true;
                 result.PendingAfter = OfflineCheckInQueue.PendingCount();
+                result.EventsPendingAfter = OfflineEventQueue.PendingCount();
                 return result;
             }
 
@@ -101,6 +111,12 @@ namespace FASSET.eCheckIn_v1.Services
                 }
 
                 OfflineCheckInQueue.PurgeProcessed(30);
+
+                // Event registrations - only if the database answered above
+                // (no point trying again if check-ins just found it down).
+                if (!result.StillOffline)
+                    SyncPendingEvents(db, result);
+                OfflineEventQueue.PurgeProcessed(30);
             }
             finally
             {
@@ -108,7 +124,92 @@ namespace FASSET.eCheckIn_v1.Services
             }
 
             result.PendingAfter = OfflineCheckInQueue.PendingCount();
+            result.EventsPendingAfter = OfflineEventQueue.PendingCount();
             return result;
+        }
+
+        // Writes queued event registrations with their original time. A
+        // second registration with the same email for the same event (e.g.
+        // one queued offline, one made after the database came back) is
+        // skipped and noted, not written twice.
+        private static void SyncPendingEvents(dal db, SyncResult result)
+        {
+            var events = new EventsDal();
+            foreach (string path in OfflineEventQueue.GetPendingFiles())
+            {
+                OfflineEventRegistration item;
+                if (!OfflineEventQueue.TryRead(path, out item))
+                {
+                    OfflineEventQueue.MarkUnreadableFailed(path);
+                    result.EventsFailed++;
+                    continue;
+                }
+
+                try
+                {
+                    if (!events.EventExists(item.EventId))
+                    {
+                        QuarantineEvent(db, path, item, "The event no longer exists in the database.");
+                        result.EventsFailed++;
+                        continue;
+                    }
+
+                    // Only answers to fields that still exist (a field removed
+                    // with no answers yet is deleted outright).
+                    var fieldIds = events.GetAllFieldIds(item.EventId);
+                    var values = item.GetValuesByFieldId()
+                        .Where(v => fieldIds.Contains(v.Key))
+                        .ToDictionary(v => v.Key, v => v.Value);
+
+                    var saved = events.SaveRegistration(item.EventId, values, item.DedupeKey, item.ConsentGiven, item.IpAddress,
+                        item.GetSubmittedAt(), item.Latitude, item.Longitude, item.LocationAccuracy);
+                    OfflineCheckInQueue.CloseCircuit();
+
+                    if (saved == EventSubmitResult.Saved)
+                    {
+                        OfflineEventQueue.MarkProcessed(path, item, "Written to the database with its original time.");
+                        result.EventsSynced++;
+                    }
+                    else
+                    {
+                        OfflineEventQueue.MarkProcessed(path, item, "Skipped: " + item.DedupeKey + " was already registered for this event.");
+                        result.EventsAlreadyThere++;
+                    }
+                }
+                catch (Exception ex) when (OfflineCheckInQueue.IsConnectivityFailure(ex))
+                {
+                    OfflineEventQueue.RecordAttempt(path, item, ex.Message);
+                    result.StillOffline = true;
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    QuarantineEvent(db, path, item, "Unexpected error: " + ex.Message);
+                    result.EventsFailed++;
+                }
+            }
+        }
+
+        private static void QuarantineEvent(dal db, string path, OfflineEventRegistration item, string reason)
+        {
+            OfflineEventQueue.MarkFailed(path, item, reason);
+            try
+            {
+                db.LogApplicationError(
+                    "Offline event registration could not be replayed: " + reason + " [event " + item.EventId + " '" + item.EventTitle
+                    + "', submitted " + item.SubmittedAtSast + ", queue id " + item.QueueId + "]",
+                    null,
+                    "Offline event sync");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("OfflineSyncService: could not log quarantined event registration: " + ex.Message);
+            }
+        }
+
+        private static bool AnyPending()
+        {
+            return OfflineCheckInQueue.HasPending() || OfflineEventQueue.HasPending();
         }
 
         private static void Quarantine(dal db, string path, OfflineCheckIn item, string reason)
@@ -145,7 +246,7 @@ namespace FASSET.eCheckIn_v1.Services
         {
             try
             {
-                if (!OfflineCheckInQueue.HasPending()) { return; }
+                if (!AnyPending()) { return; }
                 lock (TimerLock)
                 {
                     if (_timer == null)
@@ -166,7 +267,7 @@ namespace FASSET.eCheckIn_v1.Services
             try
             {
                 SyncPending();
-                if (!OfflineCheckInQueue.HasPending()) { StopTimer(); }
+                if (!AnyPending()) { StopTimer(); }
             }
             catch (Exception ex)
             {
@@ -186,12 +287,13 @@ namespace FASSET.eCheckIn_v1.Services
             }
         }
 
-        // Called after a successful live check-in: the DB just worked, so drain the queue.
+        // Called after a successful live check-in or event registration: the
+        // DB just worked, so drain the queues.
         public static void TriggerIfPending()
         {
             try
             {
-                if (!OfflineCheckInQueue.HasPending()) { return; }
+                if (!AnyPending()) { return; }
                 HostingEnvironment.QueueBackgroundWorkItem(ct => { SyncPending(); });
             }
             catch (Exception ex)

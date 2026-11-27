@@ -1,0 +1,97 @@
+﻿@model List<FASSET.eCheckIn_v1.Models.EventModel>
+@{
+    ViewBag.Title = "Events";
+}
+@section head {
+    @Html.Partial("_EventStyles")
+    <style>
+        .event-link {
+            display: block;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 16px;
+            text-decoration: none;
+            color: #0f172a;
+            margin-bottom: 12px;
+            transition: border-color .15s ease, background .15s ease;
+        }
+
+            .event-link:hover {
+                border-color: #1b3f6e;
+                background: #f8fafc;
+                color: #0f172a;
+                text-decoration: none;
+            }
+
+        .event-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .event-title {
+            font-size: 16px;
+            font-weight: 700;
+            line-height: 1.3;
+        }
+
+        .event-open {
+            font-size: 12px;
+            font-weight: 700;
+            border-radius: 999px;
+            padding: 3px 10px;
+            background: #dcfce7;
+            color: #166534;
+            white-space: nowrap;
+        }
+
+        .event-link .ev-meta {
+            margin: 8px 0 0;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 18px 6px 6px;
+            color: #475569;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+            .empty svg {
+                width: 42px;
+                height: 42px;
+                color: #94a3b8;
+                display: block;
+                margin: 0 auto 10px;
+            }
+    </style>
+}
+
+<div class="evp">
+    <a class="evp-back" href="@Url.Action("Welcome", "Events")">&larr; Back</a>
+    <h1 class="ev-h1">Events</h1>
+    @if (Model.Count == 0)
+    {
+        <div class="empty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><line x1="16" y1="3" x2="16" y2="7" /><line x1="8" y1="3" x2="8" y2="7" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+            There are no event registers open right now.<br />
+            If you're here for an event, ask the organiser at the door.
+        </div>
+    }
+    else
+    {
+        <p class="ev-sub">Choose the event you're attending.</p>
+        foreach (var e in Model)
+        {
+            <a class="event-link" href="@Url.Action("Register", "Events", new { id = e.Id })">
+                <div class="event-top">
+                    <span class="event-title">@e.Title</span>
+                    <span class="event-open">Open</span>
+                </div>
+                @Html.Partial("_EventMeta", e)
+            </a>
+        }
+    }
+</div>

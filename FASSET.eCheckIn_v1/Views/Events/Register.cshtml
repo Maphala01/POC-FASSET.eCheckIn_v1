@@ -1,0 +1,709 @@
+﻿@using FASSET.eCheckIn_v1.Models
+@model EventModel
+@{
+    ViewBag.Title = Model.Title;
+    var values = (ViewBag.Values as Dictionary<int, string[]>) ?? new Dictionary<int, string[]>();
+    var errors = (ViewBag.Errors as Dictionary<int, string>) ?? new Dictionary<int, string>();
+    bool isPreview = ViewBag.IsPreview == true;
+    string formError = ViewBag.FormError as string;
+    bool consentChecked = ViewBag.ConsentChecked == true;
+    Func<int, string> first = id => values.ContainsKey(id) && values[id].Length > 0 ? values[id][0] : "";
+    Func<bool, IHtmlString> req = r => new HtmlString(r ? "<span class=\"req\" aria-hidden=\"true\">*</span>" : "");
+    Func<int, string, bool> has = (id, v) => values.ContainsKey(id) && values[id].Any(x => string.Equals(x, v, StringComparison.OrdinalIgnoreCase));
+}
+@section head {
+    @Html.Partial("_EventStyles")
+    <style>
+        .preview-bar {
+            background: #fef3c7;
+            color: #92400e;
+            border-radius: 12px;
+            padding: 10px 14px;
+            font-size: 13px;
+            margin-bottom: 12px;
+        }
+
+        .ev-desc {
+            font-size: 14px;
+            color: #334155;
+            line-height: 1.6;
+            margin: 12px 0 0;
+            white-space: pre-line;
+        }
+
+        .form-alert {
+            background: #fef2f2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-size: 14px;
+            margin-bottom: 16px;
+            line-height: 1.45;
+        }
+
+            .form-alert.dup {
+                background: #eff6ff;
+                color: #1e3a8a;
+                border-color: #bfdbfe;
+            }
+
+        .ev-field {
+            margin-bottom: 18px;
+        }
+
+        .ev-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 6px;
+        }
+
+            .ev-label .req {
+                color: #dc2626;
+                margin-left: 2px;
+            }
+
+        .ev-help {
+            font-size: 12.5px;
+            color: #64748b;
+            margin: -2px 0 6px;
+            line-height: 1.45;
+        }
+
+        .ev-input, .ev-select, .ev-textarea {
+            width: 100%;
+            font-size: 16px;
+            font-family: inherit;
+            color: #0f172a;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 12px 13px;
+            background: #fff;
+            transition: border-color .15s ease, box-shadow .15s ease;
+        }
+
+        .ev-textarea {
+            min-height: 110px;
+            resize: vertical;
+            line-height: 1.5;
+        }
+
+        .ev-select {
+            appearance: none;
+            -webkit-appearance: none;
+            padding-right: 38px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            background-size: 18px;
+        }
+
+            .ev-input:focus, .ev-select:focus, .ev-textarea:focus {
+                outline: none;
+                border-color: #1b3f6e;
+                box-shadow: 0 0 0 3px rgba(27, 63, 110, .15);
+            }
+
+        .ev-count {
+            font-size: 12px;
+            color: #94a3b8;
+            text-align: right;
+            margin-top: 4px;
+        }
+
+        .ev-combo {
+            position: relative;
+        }
+
+            .ev-combo .ev-combo-input {
+                width: 100%;
+            }
+
+        .ev-combo-list {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: calc(100% + 4px);
+            z-index: 50;
+            max-height: 260px;
+            overflow-y: auto;
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            box-shadow: 0 12px 30px rgba(15,23,42,.18);
+            padding: 4px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+            .ev-combo-list[hidden] {
+                display: none;
+            }
+
+        .ev-combo-opt {
+            padding: 11px 12px;
+            border-radius: 8px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+            .ev-combo-opt:hover, .ev-combo-opt.active {
+                background: #eff6ff;
+            }
+
+            .ev-combo-opt mark {
+                background: #fde68a;
+                color: inherit;
+                border-radius: 2px;
+            }
+
+        .ev-combo-empty {
+            padding: 11px 12px;
+            font-size: 14px;
+            color: #94a3b8;
+        }
+
+        .ev-locbtn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid #1b3f6e;
+            background: #eff6ff;
+            color: #1b3f6e;
+            border-radius: 10px;
+            padding: 12px 16px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+            .ev-locbtn:hover {
+                background: #dbeafe;
+            }
+
+            .ev-locbtn.done {
+                border-color: #16a34a;
+                background: #dcfce7;
+                color: #166534;
+            }
+
+            .ev-locbtn:disabled {
+                opacity: .7;
+                cursor: progress;
+            }
+
+        .loc-status {
+            font-size: 13px;
+            color: #475569;
+            margin-top: 8px;
+        }
+
+            .loc-status.ok {
+                color: #166534;
+            }
+
+            .loc-status.err {
+                color: #dc2626;
+            }
+
+        .loc-field.has-error .ev-locbtn {
+            border-color: #f87171;
+        }
+
+        .choices {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .choice-opt {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 12px 13px;
+            cursor: pointer;
+            font-size: 15px;
+            background: #fff;
+            margin: 0;
+        }
+
+            .choice-opt:hover {
+                border-color: #94a3b8;
+            }
+
+            .choice-opt input {
+                width: 20px;
+                height: 20px;
+                margin: 0;
+                flex: 0 0 auto;
+                accent-color: #1b3f6e;
+            }
+
+            .choice-opt:has(input:checked) {
+                border-color: #1b3f6e;
+                background: #eff6ff;
+            }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 12px 13px;
+            cursor: pointer;
+            margin: 0;
+        }
+
+            .toggle-row .ev-label {
+                margin: 0;
+            }
+
+        .switch {
+            position: relative;
+            flex: 0 0 auto;
+            width: 50px;
+            height: 30px;
+        }
+
+            .switch input {
+                position: absolute;
+                opacity: 0;
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                cursor: pointer;
+            }
+
+        .switch-track {
+            position: absolute;
+            inset: 0;
+            border-radius: 999px;
+            background: #cbd5e1;
+            transition: background .15s ease;
+            pointer-events: none;
+        }
+
+            .switch-track::after {
+                content: "";
+                position: absolute;
+                top: 3px;
+                left: 3px;
+                width: 24px;
+                height: 24px;
+                border-radius: 50%;
+                background: #fff;
+                box-shadow: 0 1px 3px rgba(0,0,0,.25);
+                transition: left .15s ease;
+            }
+
+        .switch input:checked + .switch-track {
+            background: #16a34a;
+        }
+
+            .switch input:checked + .switch-track::after {
+                left: 23px;
+            }
+
+        .switch input:focus-visible + .switch-track {
+            box-shadow: 0 0 0 3px rgba(27, 63, 110, .3);
+        }
+
+        .ev-error {
+            display: none;
+            font-size: 13px;
+            color: #dc2626;
+            margin-top: 6px;
+        }
+
+        .ev-field.has-error .ev-error {
+            display: block;
+        }
+
+        .ev-field.has-error .ev-input, .ev-field.has-error .ev-select, .ev-field.has-error .ev-textarea,
+        .ev-field.has-error .ev-combo-input,
+        .ev-field.has-error .choice-opt, .ev-field.has-error .toggle-row {
+            border-color: #f87171;
+        }
+
+        .consent {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            font-size: 13.5px;
+            color: #334155;
+            line-height: 1.5;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 16px;
+            margin: 6px 0 18px;
+            cursor: pointer;
+        }
+
+            .consent input {
+                width: 20px;
+                height: 20px;
+                margin: 1px 0 0;
+                flex: 0 0 auto;
+                accent-color: #1b3f6e;
+            }
+
+        .consent-field.has-error .consent {
+            color: #991b1b;
+        }
+
+        .hp {
+            position: absolute;
+            left: -9999px;
+            top: -9999px;
+            height: 0;
+            overflow: hidden;
+        }
+    </style>
+}
+
+<div class="evp">
+    <a class="evp-back" href="@Url.Action("Index", "Events")">&larr; All events</a>
+
+    @if (isPreview)
+    {
+        <div class="preview-bar"><strong>Preview.</strong> This is how the form looks to attendees. Submitting is switched off here.</div>
+    }
+
+    <div class="ev-section">
+        <h1 class="ev-h1">@Model.Title</h1>
+        @Html.Partial("_EventMeta", Model)
+        @if (!string.IsNullOrWhiteSpace(Model.Description))
+        {
+            <p class="ev-desc">@Model.Description</p>
+        }
+    </div>
+
+    <div class="ev-section">
+        @if (formError != null)
+        {
+            <div class="form-alert @(ViewBag.Duplicate == true ? "dup" : "")" role="alert" id="formAlert" tabindex="-1">@formError</div>
+        }
+
+        @using (Html.BeginForm("Register", "Events", new { id = Model.Id }, FormMethod.Post, new { id = "regForm", novalidate = "novalidate", autocomplete = "on" }))
+        {
+            @Html.AntiForgeryToken()
+            <div class="hp" aria-hidden="true">
+                <label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+            </div>
+
+            foreach (var f in Model.Fields)
+            {
+                string name = "f_" + f.Id;
+                string inputId = "fld_" + f.Id;
+                string err = errors.ContainsKey(f.Id) ? errors[f.Id] : null;
+                int? max = f.MaxLength ?? (f.FieldType == EventFieldTypes.TextArea ? 4000 : f.FieldType == EventFieldTypes.Text ? 500 : (int?)null);
+
+                <div class="ev-field @(err != null ? "has-error" : "")" data-type="@f.FieldType" data-required="@(f.IsRequired ? "1" : "0")" data-max="@max">
+                    @if (f.FieldType == EventFieldTypes.Toggle)
+                    {
+                        <label class="toggle-row" for="@inputId">
+                            <span class="ev-label">@f.Label @req(f.IsRequired)</span>
+                            <span class="switch">
+                                <input type="checkbox" role="switch" id="@inputId" name="@name" value="Yes" checked="@(has(f.Id, "Yes"))" @(f.IsRequired ? "aria-required=true" : "") />
+                                <span class="switch-track"></span>
+                            </span>
+                        </label>
+                        if (!string.IsNullOrWhiteSpace(f.HelpText))
+                        {
+                            <div class="ev-help" style="margin-top:6px;">@f.HelpText</div>
+                        }
+                    }
+                    else if (f.FieldType == EventFieldTypes.Radio || f.FieldType == EventFieldTypes.Checkboxes)
+                    {
+                        <fieldset style="border:none;margin:0;padding:0;min-width:0;">
+                            <legend class="ev-label" style="padding:0;">@f.Label @req(f.IsRequired)</legend>
+                            @if (!string.IsNullOrWhiteSpace(f.HelpText))
+                            {
+                                <div class="ev-help">@f.HelpText</div>
+                            }
+                            <div class="choices">
+                                @foreach (var o in f.OptionList)
+                                {
+                                    <label class="choice-opt">
+                                        <input type="@(f.FieldType == EventFieldTypes.Radio ? "radio" : "checkbox")" name="@name" value="@o" checked="@(has(f.Id, o))" />
+                                        <span>@o</span>
+                                    </label>
+                                }
+                            </div>
+                        </fieldset>
+                    }
+                    else
+                    {
+                        <label class="ev-label" for="@inputId">@f.Label @req(f.IsRequired)</label>
+                        if (!string.IsNullOrWhiteSpace(f.HelpText))
+                        {
+                            <div class="ev-help">@f.HelpText</div>
+                        }
+
+                        if (EventFieldTypes.IsSearchable(f.FieldType))
+                        {
+                            string ph = string.IsNullOrWhiteSpace(f.Placeholder)
+                                ? (f.FieldType == EventFieldTypes.Employee ? "Search for your name\u2026"
+                                    : f.FieldType == EventFieldTypes.Department ? "Search departments\u2026" : "Choose\u2026")
+                                : f.Placeholder;
+                            <div class="ev-combo" data-placeholder="@ph">
+                                <select class="ev-select js-ev-combo" id="@inputId" name="@name">
+                                    <option value="">@ph</option>
+                                    @foreach (var o in f.OptionList)
+                                    {
+                                        <option value="@o" selected="@(has(f.Id, o))">@o</option>
+                                    }
+                                </select>
+                            </div>
+                        }
+                        else if (f.FieldType == EventFieldTypes.TextArea)
+                        {
+                            <textarea class="ev-textarea" id="@inputId" name="@name" maxlength="@max" placeholder="@f.Placeholder">@first(f.Id)</textarea>
+                            <div class="ev-count" data-count-for="@inputId"></div>
+                        }
+                        else
+                        {
+                            string type = "text", inputMode = null, autoComplete = null, pattern = null;
+                            switch (f.FieldType)
+                            {
+                                case EventFieldTypes.Email: type = "email"; autoComplete = "email"; break;
+                                case EventFieldTypes.Phone: type = "tel"; inputMode = "tel"; autoComplete = "tel"; break;
+                                case EventFieldTypes.IdNumber: inputMode = "numeric"; autoComplete = "off"; pattern = "[0-9 ]*"; break;
+                                case EventFieldTypes.Number: inputMode = "decimal"; break;
+                                case EventFieldTypes.Date: type = "date"; break;
+                            }
+                            if (f.FieldType == EventFieldTypes.Text && f.Label != null && f.Label.IndexOf("name", StringComparison.OrdinalIgnoreCase) >= 0) { autoComplete = "name"; }
+                            <input class="ev-input" type="@type" id="@inputId" name="@name" value="@first(f.Id)"
+                                   placeholder="@f.Placeholder" inputmode="@inputMode" autocomplete="@autoComplete" pattern="@pattern"
+                                   maxlength="@(f.FieldType == EventFieldTypes.IdNumber ? 16 : max)" />
+                        }
+                    }
+                    <div class="ev-error" role="alert">@(err ?? "")</div>
+                </div>
+            }
+
+            if (Model.RequireLocation)
+            {
+                string lat = ViewBag.Lat != null ? ((double)ViewBag.Lat).ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+                string lng = ViewBag.Lng != null ? ((double)ViewBag.Lng).ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+                string acc = ViewBag.Acc != null ? ((double)ViewBag.Acc).ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+                bool hasLoc = ViewBag.HasLocation == true;
+                <div class="ev-field loc-field @(formError != null && !hasLoc ? "has-error" : "")" data-type="location" data-required="1">
+                    <label class="ev-label">Your location @req(true)</label>
+                    <div class="ev-help">We record where you are to confirm you attended in person. Your phone will ask your permission first.</div>
+                    <button type="button" class="ev-locbtn @(hasLoc ? "done" : "")" id="locBtn">
+                        <span class="locbtn-label">@(hasLoc ? "Location shared" : "Share my location")</span>
+                    </button>
+                    <div class="loc-status @(hasLoc ? "ok" : "")" id="locStatus">@(hasLoc ? "Location shared. Thank you." : "")</div>
+                    <input type="hidden" name="lat" id="locLat" value="@lat" />
+                    <input type="hidden" name="lng" id="locLng" value="@lng" />
+                    <input type="hidden" name="acc" id="locAcc" value="@acc" />
+                    <div class="ev-error" role="alert">Share your location to continue.</div>
+                </div>
+            }
+
+            <div class="ev-field consent-field @(formError != null && !consentChecked ? "has-error" : "")" data-type="consent" data-required="1">
+                <label class="consent">
+                    <input type="checkbox" name="consent" value="true" checked="@consentChecked" />
+                    <span>@Model.EffectiveConsentText</span>
+                </label>
+                <div class="ev-error" role="alert" style="margin-top:-10px;margin-bottom:12px;">Tick this box to continue.</div>
+            </div>
+
+            if (isPreview)
+            {
+                <button type="button" class="ev-btn" disabled>Submit (off in preview)</button>
+            }
+            else
+            {
+                <button type="submit" class="ev-btn" id="submitBtn">Submit</button>
+            }
+        }
+    </div>
+    <p class="evp-foot">Your details are only used for this event.</p>
+</div>
+
+<script>
+    (function () {
+        var form = document.getElementById('regForm');
+        var btn = document.getElementById('submitBtn');
+        var alertBox = document.getElementById('formAlert');
+        if (alertBox) { alertBox.focus(); }
+        else {
+            var firstErr = document.querySelector('.ev-field.has-error');
+            if (firstErr) firstErr.scrollIntoView({ block: 'center' });
+        }
+
+        // Character counters on long text boxes.
+        Array.prototype.forEach.call(document.querySelectorAll('[data-count-for]'), function (el) {
+            var box = document.getElementById(el.getAttribute('data-count-for'));
+            var max = parseInt(box.getAttribute('maxlength'), 10);
+            function update() { el.textContent = box.value.length + ' / ' + max; }
+            box.addEventListener('input', update); update();
+        });
+
+        // Searchable dropdowns (dropdown / employee / department).
+        function escHtml(t) { return t.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+        Array.prototype.forEach.call(document.querySelectorAll('.js-ev-combo'), function (select) {
+            var wrap = select.parentNode;
+            var placeholder = wrap.getAttribute('data-placeholder') || 'Choose\u2026';
+            var opts = Array.prototype.slice.call(select.options).filter(function (o) { return o.value !== ''; }).map(function (o) { return o.value; });
+            select.style.display = 'none'; select.setAttribute('tabindex', '-1'); select.setAttribute('aria-hidden', 'true');
+
+            var input = document.createElement('input');
+            input.type = 'text'; input.className = 'ev-input ev-combo-input';
+            input.setAttribute('autocomplete', 'off'); input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-expanded', 'false');
+            input.placeholder = placeholder; input.value = select.value || '';
+            wrap.appendChild(input);
+
+            var list = document.createElement('div'); list.className = 'ev-combo-list'; list.setAttribute('role', 'listbox'); list.hidden = true; wrap.appendChild(list);
+            var activeIndex = -1, filtered = [];
+
+            function renderList(q) {
+                var ql = q.trim().toLowerCase();
+                filtered = opts.filter(function (o) { return !ql || o.toLowerCase().indexOf(ql) !== -1; }).slice(0, 50);
+                list.innerHTML = '';
+                if (filtered.length === 0) { var e = document.createElement('div'); e.className = 'ev-combo-empty'; e.textContent = 'No matches'; list.appendChild(e); activeIndex = -1; return; }
+                filtered.forEach(function (o) {
+                    var d = document.createElement('div'); d.className = 'ev-combo-opt'; d.setAttribute('role', 'option');
+                    if (ql) { var idx = o.toLowerCase().indexOf(ql); d.innerHTML = escHtml(o.slice(0, idx)) + '<mark>' + escHtml(o.slice(idx, idx + ql.length)) + '</mark>' + escHtml(o.slice(idx + ql.length)); }
+                    else d.textContent = o;
+                    d.addEventListener('mousedown', function (e) { e.preventDefault(); choose(o); });
+                    list.appendChild(d);
+                });
+                activeIndex = -1;
+            }
+            function openList() { renderList(input.value); list.hidden = false; input.setAttribute('aria-expanded', 'true'); }
+            function closeList() { list.hidden = true; input.setAttribute('aria-expanded', 'false'); activeIndex = -1; }
+            function fireChange() { if (typeof Event === 'function') { select.dispatchEvent(new Event('change', { bubbles: true })); } else { var ev = document.createEvent('HTMLEvents'); ev.initEvent('change', true, false); select.dispatchEvent(ev); } }
+            function choose(val) { select.value = opts.indexOf(val) >= 0 ? val : ''; input.value = val; closeList(); fireChange(); }
+            function commitTyped() { var t = input.value.trim().toLowerCase(); var m = opts.filter(function (o) { return o.toLowerCase() === t; })[0]; if (m) { select.value = m; input.value = m; } else { select.value = ''; } fireChange(); }
+
+            input.addEventListener('focus', openList);
+            input.addEventListener('input', function () { renderList(input.value); list.hidden = false; });
+            input.addEventListener('keydown', function (e) {
+                if (list.hidden && e.key === 'ArrowDown') { openList(); return; }
+                var items = list.querySelectorAll('.ev-combo-opt');
+                if (e.key === 'ArrowDown') { e.preventDefault(); activeIndex = Math.min(activeIndex + 1, items.length - 1); }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); activeIndex = Math.max(activeIndex - 1, 0); }
+                else if (e.key === 'Enter') { if (!list.hidden && activeIndex >= 0 && filtered[activeIndex]) { e.preventDefault(); choose(filtered[activeIndex]); } return; }
+                else if (e.key === 'Escape') { closeList(); return; }
+                else return;
+                for (var i = 0; i < items.length; i++) items[i].classList.toggle('active', i === activeIndex);
+                if (items[activeIndex]) items[activeIndex].scrollIntoView({ block: 'nearest' });
+            });
+            input.addEventListener('blur', function () { setTimeout(function () { commitTyped(); closeList(); }, 150); });
+        });
+
+        // GPS location (shown only when the event requires it).
+        var locBtn = document.getElementById('locBtn');
+        if (locBtn) {
+            var locLat = document.getElementById('locLat'), locLng = document.getElementById('locLng'), locAcc = document.getElementById('locAcc'), locStatus = document.getElementById('locStatus');
+            var locField = locBtn.parentNode, locLabel = locBtn.querySelector('.locbtn-label');
+            function setLoc(text, cls) { locStatus.textContent = text; locStatus.className = 'loc-status' + (cls ? ' ' + cls : ''); }
+            locBtn.addEventListener('click', function () {
+                if (!navigator.geolocation) { setLoc('This device can\u2019t share a location. Please tell the organiser.', 'err'); return; }
+                locBtn.disabled = true; locLabel.textContent = 'Getting your location\u2026';
+                navigator.geolocation.getCurrentPosition(function (pos) {
+                    locLat.value = pos.coords.latitude; locLng.value = pos.coords.longitude; locAcc.value = pos.coords.accuracy || '';
+                    locBtn.disabled = false; locBtn.classList.add('done'); locLabel.textContent = 'Location shared';
+                    setLoc('Location shared. Thank you.', 'ok');
+                    if (locField) locField.classList.remove('has-error');
+                }, function (err) {
+                    locBtn.disabled = false; locLabel.textContent = 'Share my location';
+                    setLoc(err && err.code === 1
+                        ? 'You declined to share your location. Tap the button again and choose Allow, or ask the organiser.'
+                        : 'Couldn\u2019t get your location. Move to where you have signal and try again.', 'err');
+                }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+            });
+        }
+
+        function luhnOk(id) {
+            var sum = 0;
+            for (var i = 0; i < 13; i++) {
+                var d = id.charCodeAt(12 - i) - 48;
+                if (i % 2 === 1) { d *= 2; if (d > 9) d -= 9; }
+                sum += d;
+            }
+            return sum % 10 === 0;
+        }
+        function saIdOk(v) {
+            if (!/^\d{13}$/.test(v)) return false;
+            var m = +v.substr(2, 2), d = +v.substr(4, 2);
+            if (m < 1 || m > 12 || d < 1 || d > new Date(2000, m, 0).getDate()) return false;
+            return luhnOk(v);
+        }
+        function phoneOk(v) {
+            var x = v.replace(/[\s\-().]/g, '');
+            if (x.indexOf('+27') === 0) x = '0' + x.substr(3);
+            else if (x.indexOf('0027') === 0) x = '0' + x.substr(4);
+            else if (x.indexOf('27') === 0 && x.length === 11) x = '0' + x.substr(2);
+            return /^0[1-9]\d{8}$/.test(x);
+        }
+
+        // Same rules as the server; the server always checks again.
+        function check(field) {
+            var type = field.getAttribute('data-type');
+            var required = field.getAttribute('data-required') === '1';
+            var max = parseInt(field.getAttribute('data-max'), 10);
+            var inputs = field.querySelectorAll('input, select, textarea');
+            var msg = '';
+
+            if (type === 'consent' || type === 'toggle') {
+                if (required && !inputs[0].checked) msg = type === 'consent' ? 'Tick this box to continue.' : 'Switch this on to continue.';
+            } else if (type === 'radio' || type === 'checkboxes') {
+                var any = Array.prototype.some.call(inputs, function (i) { return i.checked; });
+                if (required && !any) msg = type === 'radio' ? 'Choose one.' : 'Tick at least one.';
+            } else if (type === 'location') {
+                var ll = document.getElementById('locLat');
+                if (required && (!ll || !ll.value)) msg = 'Share your location to continue.';
+            } else {
+                var control = field.querySelector('select') || inputs[0];
+                var v = (control.value || '').trim();
+                if (!v) { if (required) msg = (type === 'dropdown' || type === 'employee' || type === 'department') ? 'Choose one.' : 'This is required.'; }
+                else if (type === 'email' && !/^[^\s\x40<>()\[\]\\,;:"]+\x40[^\s\x40<>()\[\]\\,;:"]+\.[A-Za-z]{2,}$/.test(v)) msg = 'Enter a valid email address, like name@company.co.za.';
+                else if (type === 'phone' && !phoneOk(v)) msg = 'Enter a South African number, like 082 123 4567 or +27 82 123 4567.';
+                else if (type === 'idnumber' && !saIdOk(v.replace(/\s/g, ''))) msg = 'Enter a valid 13-digit South African ID number.';
+                else if (type === 'number' && isNaN(Number(v.replace(/\s/g, '').replace(',', '.')))) msg = 'Enter a number.';
+                else if (!isNaN(max) && (type === 'text' || type === 'textarea') && v.length > max) msg = 'Keep this to ' + max + ' characters or fewer.';
+            }
+
+            var errEl = field.querySelector('.ev-error');
+            if (msg) { errEl.textContent = msg; field.classList.add('has-error'); }
+            else field.classList.remove('has-error');
+            return !msg;
+        }
+
+        var fields = Array.prototype.slice.call(document.querySelectorAll('.ev-field'));
+        fields.forEach(function (field) {
+            // Clear a field's error as soon as it's fixed.
+            field.addEventListener('change', function () { if (field.classList.contains('has-error')) check(field); });
+            field.addEventListener('input', function () { if (field.classList.contains('has-error')) check(field); });
+        });
+
+        if (form && btn) {
+            form.addEventListener('submit', function (e) {
+                var bad = fields.filter(function (f) { return !check(f); });
+                if (bad.length) {
+                    e.preventDefault();
+                    bad[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    var focusable = bad[0].querySelector('input, select, textarea');
+                    if (focusable) setTimeout(function () { focusable.focus({ preventScroll: true }); }, 300);
+                    return;
+                }
+                if (form.getAttribute('data-sending')) { e.preventDefault(); return; }
+                form.setAttribute('data-sending', '1');
+                btn.disabled = true;
+                btn.innerHTML = '<span class="ev-spinner" aria-hidden="true"></span>Submitting\u2026';
+            });
+            window.addEventListener('pageshow', function (e) {
+                if (e.persisted) { form.removeAttribute('data-sending'); btn.disabled = false; btn.textContent = 'Submit'; }
+            });
+        }
+    })();
+</script>

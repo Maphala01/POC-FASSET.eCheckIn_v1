@@ -1,0 +1,828 @@
+﻿@using FASSET.eCheckIn_v1.Services
+@{
+    ViewBag.Title = "Access Matrix";
+    ViewBag.WideContent = true;
+    var matrix = (List<DepartmentViewRow>)ViewBag.Matrix;
+    var departments = ((IEnumerable<KeyValuePair<int, string>>)ViewBag.DepartmentOptions).ToList();
+    var employees = (List<EmployeePickRow>)ViewBag.Employees;
+    int? openDepartment = ViewBag.OpenDepartment as int?;
+    string newUser = TempData["ResetUser"] as string;
+    string newPassword = TempData["ResetPassword"] as string;
+}
+<style>
+    .am-wrap {
+        max-width: 1150px;
+        margin: 0 auto;
+    }
+
+    .am-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+
+        .am-head h2 {
+            margin: 0 0 4px;
+        }
+
+    .am-sub {
+        color: #64748b;
+        font-size: 13.5px;
+        margin: 0;
+        max-width: 640px;
+    }
+
+    .am-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .btn-primary-sm, .btn-ghost-sm {
+        display: inline-block;
+        padding: 9px 16px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 13.5px;
+        text-decoration: none;
+        cursor: pointer;
+        border: 1px solid transparent;
+        line-height: 1.2;
+    }
+
+    .btn-primary-sm {
+        background: #1b3f6e;
+        color: #fff;
+    }
+
+        .btn-primary-sm:hover {
+            background: #14304f;
+            color: #fff;
+            text-decoration: none;
+        }
+
+    .btn-ghost-sm {
+        background: #fff;
+        color: #1b3f6e;
+        border-color: #cbd5e1;
+    }
+
+        .btn-ghost-sm:hover {
+            background: #f1f5f9;
+            text-decoration: none;
+        }
+
+    .cred-panel {
+        background: #fffbeb;
+        border: 1px solid #fcd34d;
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-bottom: 18px;
+        color: #78350f;
+        font-size: 13.5px;
+    }
+
+    .cred-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 18px;
+        margin: 8px 0 4px;
+    }
+
+    .cred-code {
+        font-family: Consolas, 'Courier New', monospace;
+        font-size: 18px;
+        font-weight: 700;
+        background: #fff;
+        border: 1px dashed #f59e0b;
+        border-radius: 8px;
+        padding: 4px 12px;
+        color: #0f172a;
+    }
+
+    .am-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    .am-note {
+        padding: 12px 18px;
+        border-bottom: 1px solid #e2e8f0;
+        background: #f8fafc;
+        font-size: 12.5px;
+        color: #64748b;
+    }
+
+    .table-scroll {
+        overflow-x: auto;
+    }
+
+    table.am-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+    }
+
+    .am-table th {
+        text-align: left;
+        font-size: 11.5px;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: #64748b;
+        padding: 10px 16px;
+        border-bottom: 1px solid #e2e8f0;
+        white-space: nowrap;
+    }
+
+    .am-table td {
+        padding: 12px 16px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+    }
+
+    .am-table tr.am-row:hover td {
+        background: #fafcff;
+    }
+
+    .am-dept {
+        font-weight: 600;
+        color: #0f172a;
+        white-space: nowrap;
+    }
+
+    .chip {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 3px 10px;
+        margin: 2px 4px 2px 0;
+        background: #eef2f7;
+        color: #334155;
+    }
+
+        .chip.all {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .chip.default {
+            background: #fff;
+            color: #94a3b8;
+            border: 1px dashed #cbd5e1;
+            font-weight: 500;
+        }
+
+        .chip.person {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+    .muted {
+        color: #94a3b8;
+        font-size: 12.5px;
+    }
+
+    .act {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        color: #1b3f6e;
+        border-radius: 7px;
+        padding: 6px 12px;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+        .act:hover {
+            background: #f1f5f9;
+        }
+
+        .act.danger {
+            color: #b91c1c;
+            border-color: #fecaca;
+            padding: 3px 9px;
+        }
+
+            .act.danger:hover {
+                background: #fef2f2;
+            }
+
+    .am-editor td {
+        background: #f8fafc;
+        padding: 16px 18px 18px;
+    }
+
+    .am-editor[hidden] {
+        display: none;
+    }
+
+    .ed-section {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin-bottom: 14px;
+    }
+
+    .ed-title {
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .05em;
+        color: #475569;
+        margin-bottom: 10px;
+    }
+
+    .mgr-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 12px;
+    }
+
+    .mgr-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        background: #f8fafc;
+    }
+
+        .mgr-item form {
+            margin: 0 0 0 auto;
+        }
+
+    .mgr-name {
+        font-weight: 600;
+        color: #0f172a;
+    }
+
+    .mgr-user {
+        font-size: 12px;
+        color: #64748b;
+    }
+
+    .mgr-add {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+    }
+
+        .mgr-add .ss {
+            flex: 1;
+            min-width: 260px;
+        }
+
+        .mgr-add .ss-control {
+            padding: 9px 12px;
+            font-size: 13.5px;
+        }
+
+    .all-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        font-size: 13.5px;
+        color: #0f172a;
+        cursor: pointer;
+        margin-bottom: 12px;
+    }
+
+        .all-toggle input {
+            width: 18px;
+            height: 18px;
+        }
+
+    .dept-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 6px 16px;
+    }
+
+        .dept-grid label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #334155;
+            margin: 0;
+            font-weight: 400;
+            cursor: pointer;
+        }
+
+            .dept-grid label.own {
+                font-weight: 700;
+            }
+
+        .dept-grid.disabled {
+            opacity: .45;
+            pointer-events: none;
+        }
+
+    .am-editor-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin-top: 12px;
+    }
+
+        .am-editor-foot .hint {
+            flex: 1;
+            font-size: 12px;
+            color: #64748b;
+            min-width: 200px;
+        }
+
+    .am-save {
+        background: #1b3f6e;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        padding: 9px 18px;
+        font-weight: 700;
+        font-size: 13.5px;
+        cursor: pointer;
+    }
+
+        .am-save:hover {
+            background: #14304f;
+        }
+
+    .mgr-item {
+        flex-wrap: wrap;
+    }
+
+    .mgr-tools {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: auto;
+    }
+
+        .mgr-tools form {
+            margin: 0;
+        }
+
+    .mgr-access {
+        font-size: 11.5px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 2px 9px;
+        background: #eef2f7;
+        color: #475569;
+        white-space: nowrap;
+    }
+
+        .mgr-access.own {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+    a.act {
+        display: inline-block;
+        text-decoration: none;
+        padding: 3px 9px;
+    }
+
+        a.act:hover {
+            text-decoration: none;
+        }
+
+    .act.small {
+        padding: 3px 9px;
+    }
+
+    .act[aria-expanded="true"] {
+        background: #1b3f6e;
+        border-color: #1b3f6e;
+        color: #fff;
+    }
+
+    .mgr-editor {
+        flex-basis: 100%;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin-top: 6px;
+    }
+
+        .mgr-editor[hidden] {
+            display: none;
+        }
+
+    .mode-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+        .mode-row label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            cursor: pointer;
+            margin: 0;
+        }
+
+            .mode-row label.on {
+                border-color: #1b3f6e;
+                background: #eef4fb;
+                color: #1b3f6e;
+            }
+
+        .mode-row .mode-note {
+            font-weight: 400;
+            color: #64748b;
+            font-size: 12px;
+        }
+
+    .own-fields[hidden] {
+        display: none;
+    }
+
+    .chip.role-Executive {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+
+    .chip.role-Admin {
+        background: #ede9fe;
+        color: #5b21b6;
+    }
+
+    .chip.role-Specialist {
+        background: #ccfbf1;
+        color: #115e59;
+    }
+
+    .chip.role-LLC {
+        background: #ffedd5;
+        color: #9a3412;
+    }
+
+    .chip.own {
+        background: #fef3c7;
+        color: #92400e;
+    }
+</style>
+
+<div class="am-wrap">
+    <div class="am-head">
+        <div>
+            <h2>Access matrix</h2>
+            <p class="am-sub">Who manages each department, and what they can see on the dashboard and reports. Managers use their department's default access unless you give them their own. Admin and Executive (CEO's office) always see everything.</p>
+        </div>
+        <div class="am-actions">
+            <a class="btn-ghost-sm" href="@Url.Action("Logins", "Account")">Manage logins</a>
+            <a class="btn-primary-sm" href="@Url.Action("CreateAdmin", "Account")">+ Create user</a>
+        </div>
+    </div>
+
+    @if (newPassword != null)
+    {
+        <div class="cred-panel">
+            <strong>Their sign-in details</strong> &mdash; give these to them privately. The password is shown <strong>only this once</strong>; they can change it under Change Password.
+            <div class="cred-row">
+                <span>Username <span class="cred-code">@newUser</span></span>
+                <span>Password <span class="cred-code" id="credPassword">@newPassword</span></span>
+                <button type="button" class="act" id="copyCredBtn" data-user="@newUser">Copy both</button>
+            </div>
+        </div>
+    }
+
+    <div class="am-card">
+        <div class="am-note">Click <strong>Edit</strong> on a department to add or remove its managers, change the department's default access, or give one manager their own access. Changes apply on their next page load.</div>
+        <div class="table-scroll">
+            <table class="am-table">
+                <thead>
+                    <tr>
+                        <th>Department</th>
+                        <th>People with access</th>
+                        <th>Default access</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in matrix)
+                    {
+                        bool isOpen = openDepartment == m.DepartmentId;
+                        <tr class="am-row">
+                            <td class="am-dept">@m.DepartmentName</td>
+                            <td>
+                                @if (m.Managers.Count == 0 && m.Others.Count == 0)
+                                {
+                                    <span class="muted">None yet</span>
+                                }
+                                @foreach (var mgr in m.Managers)
+                                {
+                                    <span class="chip person" title="Manager - @(mgr.CustomAccess ? "has their own access" : "uses the department default")">@(mgr.EmployeeName ?? mgr.Username) &bull; Manager@(mgr.CustomAccess ? " (own access)" : "")</span>
+                                }
+                                @foreach (var o in m.Others)
+                                {
+                                    <span class="chip role-@o.Role" title="@o.Role">@(o.EmployeeName ?? o.Username) &bull; @o.Role</span>
+                                }
+                            </td>
+                            <td>
+                                @if (m.SeesAll)
+                                {
+                                    <span class="chip all">All departments</span>
+                                }
+                                else if (!m.HasRules)
+                                {
+                                    <span class="chip default">Own department only</span>
+                                }
+                                else
+                                {
+                                    foreach (var v in m.VisibleDepartments)
+                                    {
+                                        <span class="chip">@v</span>
+                                    }
+                                }
+                            </td>
+                            <td style="text-align:right;">
+                                <button type="button" class="act am-edit-btn" data-target="editor-@m.DepartmentId">Edit</button>
+                            </td>
+                        </tr>
+                        <tr class="am-editor" id="editor-@m.DepartmentId" @(isOpen ? "" : "hidden")>
+                            <td colspan="4">
+                                <div class="ed-section">
+                                    <div class="ed-title">Managers of @m.DepartmentName</div>
+                                    @if (m.Managers.Count > 0)
+                                    {
+                                        <div class="mgr-list">
+                                            @foreach (var mgr in m.Managers)
+                                            {
+                                                string who = mgr.EmployeeName ?? mgr.Username;
+                                                string editorId = "mgr-" + m.DepartmentId + "-" + mgr.Username.Replace(".", "-").Replace("@", "-");
+                                                string accessText = !mgr.CustomAccess ? "Department default"
+                                                    : mgr.SeesAllDepartments ? "Own access: all departments"
+                                                    : mgr.ExtraDepartmentNames.Count == 0 ? "Own access: " + m.DepartmentName
+                                                    : "Own access: " + string.Join(", ", mgr.ExtraDepartmentNames);
+                                                var ownTicks = mgr.CustomAccess
+                                                    ? (mgr.ExtraDepartmentIds.Count > 0 ? mgr.ExtraDepartmentIds : new List<int> { m.DepartmentId })
+                                                    : (m.HasRules ? m.VisibleDepartmentIds : new List<int> { m.DepartmentId });
+                                                bool ownAll = mgr.CustomAccess ? mgr.SeesAllDepartments : m.SeesAll;
+                                                <div class="mgr-item">
+                                                    <span class="mgr-name">@who</span>
+                                                    <span class="mgr-user">login: @mgr.Username</span>
+                                                    <span class="mgr-access @(mgr.CustomAccess ? "own" : "")" title="@accessText">@(mgr.CustomAccess ? "Own access" : "Department default")</span>
+                                                    <div class="mgr-tools">
+                                                        <button type="button" class="act small mgr-access-btn" data-target="@editorId" aria-expanded="false">Access</button>
+                                                        <a class="act small" href="@Url.Action("EditUser", "Account", new { username = mgr.Username })">Edit login</a>
+                                                        @using (Html.BeginForm("RemoveManager", "Account", FormMethod.Post, new { data_confirm = "Remove " + who + " as a manager of " + m.DepartmentName + "? Their login will be deleted.", data_confirm_title = "Remove manager?", data_confirm_ok = "Remove", data_busy = "Removing\u2026" }))
+                                                        {
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="username" value="@mgr.Username" />
+                                                            <input type="hidden" name="departmentId" value="@m.DepartmentId" />
+                                                            <button type="submit" class="act danger" title="Remove manager">Remove</button>
+                                                        }
+                                                    </div>
+
+                                                    <div class="mgr-editor" id="@editorId" hidden>
+                                                        @using (Html.BeginForm("SaveManagerAccess", "Account", FormMethod.Post, new { @class = "mgr-access-form", data_busy = "Saving\u2026" }))
+                                                        {
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="username" value="@mgr.Username" />
+                                                            <input type="hidden" name="departmentId" value="@m.DepartmentId" />
+                                                            <div class="ed-title">What @who can see</div>
+                                                            <div class="mode-row">
+                                                                <label class="@(!mgr.CustomAccess ? "on" : "")">
+                                                                    <input type="radio" name="useDefault" value="true" class="mode-radio" checked="@(!mgr.CustomAccess)" />
+                                                                    Department default <span class="mode-note">(same as the other managers)</span>
+                                                                </label>
+                                                                <label class="@(mgr.CustomAccess ? "on" : "")">
+                                                                    <input type="radio" name="useDefault" value="false" class="mode-radio" checked="@mgr.CustomAccess" />
+                                                                    Their own access
+                                                                </label>
+                                                            </div>
+                                                            <div class="own-fields" @(mgr.CustomAccess ? "" : "hidden")>
+                                                                <label class="all-toggle">
+                                                                    <input type="checkbox" name="seesAll" value="true" class="am-all" checked="@ownAll" />
+                                                                    All departments
+                                                                </label>
+                                                                <div class="dept-grid @(ownAll ? "disabled" : "")">
+                                                                    @foreach (var d in departments)
+                                                                    {
+                                                                        bool own = d.Key == m.DepartmentId;
+                                                                        <label class="@(own ? "own" : "")">
+                                                                            <input type="checkbox" name="departmentIds" value="@d.Key" checked="@ownTicks.Contains(d.Key)" />
+                                                                            @d.Value
+                                                                        </label>
+                                                                    }
+                                                                </div>
+                                                            </div>
+                                                            <div class="am-editor-foot">
+                                                                <span class="hint">Only changes what @who sees. Nothing ticked means their own department only.</span>
+                                                                <button type="button" class="act mgr-cancel-btn" data-target="@editorId">Close</button>
+                                                                <button type="submit" class="am-save">Save their access</button>
+                                                            </div>
+                                                        }
+                                                    </div>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+
+                                    @using (Html.BeginForm("AssignManager", "Account", FormMethod.Post, new { @class = "mgr-add", data_busy = "Adding\u2026" }))
+                                    {
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="departmentId" value="@m.DepartmentId" />
+                                        <select name="employeeId" class="emp-select js-searchable" required data-placeholder="Choose an employee&hellip;" data-search-placeholder="Search employees&hellip;">
+                                            <option value="">Choose an employee&hellip;</option>
+                                            <optgroup label="In @m.DepartmentName">
+                                                @foreach (var e in employees.Where(x => x.DepartmentId == m.DepartmentId))
+                                                {
+                                                    <option value="@e.Id">@e.Name</option>
+                                                }
+                                            </optgroup>
+                                            <optgroup label="Everyone else">
+                                                @foreach (var e in employees.Where(x => x.DepartmentId != m.DepartmentId))
+                                                {
+                                                    <option value="@e.Id">@e.Name@(string.IsNullOrEmpty(e.DepartmentName) ? "" : " (" + e.DepartmentName + ")")</option>
+                                                }
+                                            </optgroup>
+                                        </select>
+                                        <button type="submit" class="am-save">Add manager</button>
+                                    }
+                                    <div class="muted" style="margin-top:8px;">If they don't have a login yet, one is created and their sign-in details are shown once.</div>
+                                </div>
+
+                                @if (m.Others.Count > 0)
+                                {
+                                    <div class="ed-section">
+                                        <div class="ed-title">Others in @m.DepartmentName with access</div>
+                                        <div class="mgr-list">
+                                            @foreach (var o in m.Others)
+                                            {
+                                                <div class="mgr-item">
+                                                    <span class="mgr-name">@(o.EmployeeName ?? o.Username)</span>
+                                                    <span class="mgr-user">login: @o.Username</span>
+                                                    <span class="chip role-@o.Role" style="margin:0;">@o.Role</span>
+                                                    <span class="mgr-user">@(o.Role == "Admin" || o.Role == "Executive" ? "sees all departments" : o.Role == "LLC" ? "sees the departments ticked for them" : o.CustomAccess ? "own access" : "department default")</span>
+                                                    <div class="mgr-tools">
+                                                        <a class="act small" href="@Url.Action("EditUser", "Account", new { username = o.Username })">Edit login</a>
+                                                    </div>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+
+                                @using (Html.BeginForm("SaveAccess", "Account", FormMethod.Post, new { @class = "ed-section dept-default-form", style = "margin-bottom:0;", data_busy = "Saving\u2026" }))
+                                {
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="departmentId" value="@m.DepartmentId" />
+                                    <div class="ed-title">Department default access</div>
+
+                                    <label class="all-toggle">
+                                        <input type="checkbox" name="seesAll" value="true" class="am-all" checked="@m.SeesAll" />
+                                        All departments
+                                    </label>
+
+                                    <div class="dept-grid @(m.SeesAll ? "disabled" : "")">
+                                        @foreach (var d in departments)
+                                        {
+                                            bool own = d.Key == m.DepartmentId;
+                                            bool ticked = m.HasRules ? m.VisibleDepartmentIds.Contains(d.Key) : own;
+                                            <label class="@(own ? "own" : "")">
+                                                <input type="checkbox" name="visibleDepartmentIds" value="@d.Key" checked="@ticked" />
+                                                @d.Value
+                                            </label>
+                                        }
+                                    </div>
+
+                                    <div class="am-editor-foot">
+                                        <span class="hint">Applies to every manager here on the department default. Their own department is in bold; nothing ticked means own department only.</span>
+                                        <button type="button" class="act am-cancel-btn" data-target="editor-@m.DepartmentId">Close</button>
+                                        <button type="submit" class="am-save">Save access</button>
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        function show(id, on) {
+            var el = document.getElementById(id);
+            if (!el) return;
+            if (on) el.removeAttribute('hidden'); else el.setAttribute('hidden', '');
+        }
+
+        function syncGrid(form) {
+            var all = form.querySelector('.am-all');
+            var grid = form.querySelector('.dept-grid');
+            if (all && grid) grid.classList.toggle('disabled', all.checked);
+        }
+
+        function syncMode(form) {
+            var own = form.querySelector('.mode-radio[value="false"]');
+            var fields = form.querySelector('.own-fields');
+            if (!own || !fields) return;
+            if (own.checked) fields.removeAttribute('hidden'); else fields.setAttribute('hidden', '');
+            form.querySelectorAll('.mode-row label').forEach(function (l) {
+                l.classList.toggle('on', l.querySelector('input').checked);
+            });
+        }
+
+        // Department editor rows
+        document.querySelectorAll('.am-edit-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var id = btn.getAttribute('data-target');
+                var row = document.getElementById(id);
+                var open = row && row.hasAttribute('hidden');
+                document.querySelectorAll('.am-editor').forEach(function (r) { r.setAttribute('hidden', ''); });
+                show(id, open);
+            });
+        });
+
+        document.querySelectorAll('.am-cancel-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var form = btn.closest('form');
+                form.reset();
+                syncGrid(form);
+                show(btn.getAttribute('data-target'), false);
+            });
+        });
+
+        // One manager's own access
+        document.querySelectorAll('.mgr-access-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var id = btn.getAttribute('data-target');
+                var panel = document.getElementById(id);
+                var open = panel && panel.hasAttribute('hidden');
+                show(id, open);
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+        });
+
+        document.querySelectorAll('.mgr-cancel-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var form = btn.closest('form');
+                form.reset();
+                syncGrid(form);
+                syncMode(form);
+                var id = btn.getAttribute('data-target');
+                show(id, false);
+                var opener = document.querySelector('.mgr-access-btn[data-target="' + id + '"]');
+                if (opener) opener.setAttribute('aria-expanded', 'false');
+            });
+        });
+
+        document.querySelectorAll('.mode-radio').forEach(function (r) {
+            r.addEventListener('change', function () { syncMode(r.closest('form')); });
+        });
+
+        document.querySelectorAll('.am-all').forEach(function (box) {
+            box.addEventListener('change', function () { syncGrid(box.closest('form')); });
+        });
+
+        var copyBtn = document.getElementById('copyCredBtn');
+        if (copyBtn) {
+            copyBtn.addEventListener('click', function () {
+                var text = 'Username: ' + copyBtn.getAttribute('data-user') + '\nPassword: ' + document.getElementById('credPassword').textContent.trim();
+                function done() {
+                    copyBtn.textContent = 'Copied';
+                    if (window.fassetToast) window.fassetToast('Sign-in details copied.', 'ok');
+                    setTimeout(function () { copyBtn.textContent = 'Copy both'; }, 1500);
+                }
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(text).then(done);
+                } else {
+                    var t = document.createElement('textarea');
+                    t.value = text; document.body.appendChild(t); t.select();
+                    try { document.execCommand('copy'); done(); } catch (e) { }
+                    document.body.removeChild(t);
+                }
+            });
+        }
+    })();
+</script>
+
+@Html.Partial("_SearchableSelect")
+@Html.Partial("_Toast")

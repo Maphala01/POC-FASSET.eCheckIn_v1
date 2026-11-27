@@ -1,0 +1,127 @@
+﻿@*
+    Signs a signed-in user out after a period with no activity (mouse,
+    keyboard, touch, scrolling), with a one-minute warning first. The idle
+    time is the sign-in timeout in Web.config:
+        <forms loginUrl="~/Account/Login" timeout="15" slidingExpiration="true" />
+    so the page and the server agree. Activity in any open tab of the site
+    counts. Include once per page:  @Html.Partial("_IdleSignOut")
+
+    While someone is active, the page also tells the server every couple
+    of minutes, so the server-side sign-in doesn't expire under someone
+    who is busy on one page (e.g. working through the access matrix) and
+    bounce them to the login page on their next click. When the sign-out
+    does happen, signing in again returns them to the page they were on.
+*@
+@if (User.Identity.IsAuthenticated)
+{
+    int idleMinutes = Math.Max(2, (int)System.Web.Security.FormsAuthentication.Timeout.TotalMinutes);
+    <style>
+        .idle-warning {
+            position: fixed;
+            left: 50%;
+            bottom: 24px;
+            transform: translateX(-50%);
+            z-index: 200000;
+            display: none;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            justify-content: center;
+            background: #0f172a;
+            color: #fff;
+            padding: 14px 18px;
+            border-radius: 12px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, .35);
+            font-size: 14px;
+            max-width: calc(100% - 32px);
+        }
+
+            .idle-warning.show {
+                display: flex;
+            }
+
+            .idle-warning button {
+                background: #38bdf8;
+                color: #0b1220;
+                border: none;
+                border-radius: 8px;
+                padding: 8px 14px;
+                font-weight: 700;
+                font-size: 13px;
+                cursor: pointer;
+            }
+    </style>
+    <div class="idle-warning" id="idleWarning" role="alert">
+        <span>You'll be signed out in <strong id="idleCountdown">60</strong> seconds because there's been no activity.</span>
+        <button type="button" id="idleStayBtn">Stay signed in</button>
+    </div>
+    <script>
+        (function () {
+            var IDLE_MS = @idleMinutes * 60 * 1000;
+            var WARN_MS = 60 * 1000;
+            var KEY = 'fassetLastActivity';
+            var logoutUrl = '@Url.Action("Logout", "Account", new { timedOut = 1 })'
+                + '&returnUrl=' + encodeURIComponent(window.location.pathname + window.location.search);
+            // Ping at most every quarter of the timeout (min 30s, max 3 min),
+            // which keeps sliding expiration renewing on the server.
+            var PING_MS = Math.min(3 * 60 * 1000, Math.max(30 * 1000, IDLE_MS / 4));
+            var keepAliveUrl = '@Url.Action("KeepAlive", "Account")';
+            var warning = document.getElementById('idleWarning');
+            var countdown = document.getElementById('idleCountdown');
+            var localLast = Date.now();
+
+            function getLast() {
+                try { var v = parseInt(localStorage.getItem(KEY), 10); if (v > localLast) return v; } catch (e) { }
+                return localLast;
+            }
+            function markActive() {
+                localLast = Date.now();
+                try { localStorage.setItem(KEY, String(localLast)); } catch (e) { }
+            }
+
+            // Renews the server-side sign-in. If the server has already
+            // signed them out (answers with the login page), go to the login
+            // page now rather than on their next click.
+            var lastPing = Date.now();
+            function keepAlive() {
+                lastPing = Date.now();
+                try {
+                    fetch(keepAliveUrl, { credentials: 'same-origin', cache: 'no-store' }).then(function (res) {
+                        if (res.redirected && /\/account\/login/i.test(res.url)) window.location.href = logoutUrl;
+                    }).catch(function () { });
+                } catch (e) { }
+            }
+
+            var lastWrite = 0;
+            function onActivity() {
+                if (warning.classList.contains('show')) return; // must press the button once warned
+                var now = Date.now();
+                if (now - lastWrite > 5000) { lastWrite = now; markActive(); }
+                if (now - lastPing > PING_MS) keepAlive();
+            }
+            ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'wheel'].forEach(function (evt) {
+                window.addEventListener(evt, onActivity, { passive: true });
+            });
+
+            document.getElementById('idleStayBtn').addEventListener('click', function () {
+                markActive();
+                warning.classList.remove('show');
+                // Renew the server-side sign-in too.
+                keepAlive();
+            });
+
+            markActive();
+            setInterval(function () {
+                var idle = Date.now() - getLast();
+                if (idle >= IDLE_MS) {
+                    window.location.href = logoutUrl;
+                } else if (idle >= IDLE_MS - WARN_MS) {
+                    countdown.textContent = Math.max(1, Math.ceil((IDLE_MS - idle) / 1000));
+                    warning.classList.add('show');
+                } else {
+                    warning.classList.remove('show');
+                }
+            }, 1000);
+        })();
+    </script>
+}
