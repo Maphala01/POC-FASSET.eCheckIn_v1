@@ -1776,12 +1776,59 @@ namespace FASSET.eCheckIn_v1.Controllers
             return "Out of bounds (nearest: " + nearestSite.SiteName + ", " + Math.Round(nearestDistance) + "m away)";
         }
 
-        // In-memory cache: one geocoding lookup per unique rounded
-        // coordinate cluster for the lifetime of the app pool, not per
-        // request/filter-change. Keeps this cheap even with frequent report
-        // refreshes.
+                // In-memory cache: one geocoding lookup per unique rounded
+        // coordinate cluster for the lifetime of the app pool.
         private static readonly ConcurrentDictionary<string, string> _placeNameCache =
             new ConcurrentDictionary<string, string>();
+
+        // --- Geocoding safety net -------------------------------------------
+        // Google geocoding is a synchronous HTTP call. Three guards stop it
+        // from ever hanging a page the way it did before:
+        //   1. TimedWebClient     - each call times out after 3s instead of
+        //                           WebClient's ~100s default.
+        //   2. Circuit breaker    - if a call times out/fails, stop calling
+        //                           Google for 2 minutes and just show
+        //                           coordinates, so one slow upstream can't
+        //                           make every request slow.
+        //   3. Per-request budget - once ~5s has been spent resolving NEW
+        //                           names in one request, show coordinates
+        //                           for the rest; they resolve on later
+        //                           requests as the cache fills in.
+        private const int GeocodeCallTimeoutMs = 3000;
+        private const int GeocodeCircuitCooloffSeconds = 120;
+        private const int GeocodeRequestBudgetMs = 5000;
+
+        // WebClient with a real request timeout (WebClient has none by default).
+        private class TimedWebClient : WebClient
+        {
+            protected override WebRequest GetWebRequest(Uri address)
+            {
+                var request = base.GetWebRequest(address);
+                if (request != null) request.Timeout = GeocodeCallTimeoutMs;
+                return request;
+            }
+        }
+
+        private static DateTime _geocodeCircuitOpenUntilUtc = DateTime.MinValue;
+        private static bool GeocodeCircuitOpen
+        {
+            get { return DateTime.UtcNow < _geocodeCircuitOpenUntilUtc; }
+        }
+
+        // Has this request already spent its geocoding time budget? Tracked
+        // per request via HttpContext.Items, so it resets every page load.
+        private static bool GeocodeBudgetSpent()
+        {
+            var ctx = System.Web.HttpContext.Current;
+            if (ctx == null) return false;
+            var sw = ctx.Items["_geocodeBudget"] as System.Diagnostics.Stopwatch;
+            if (sw == null)
+            {
+                ctx.Items["_geocodeBudget"] = System.Diagnostics.Stopwatch.StartNew();
+                return false;
+            }
+            return sw.ElapsedMilliseconds > GeocodeRequestBudgetMs;
+        }
 
         private static string ResolvePlaceName(string roundedCoordinateKey)
         {
@@ -1799,11 +1846,17 @@ namespace FASSET.eCheckIn_v1.Controllers
             string apiKey = ConfigurationManager.AppSettings["GoogleMapsApiKey"];
             if (string.IsNullOrWhiteSpace(apiKey))
             {
-                // No key configured yet - show coordinates rather than failing.
-                // Once GoogleMapsApiKey is added to Web.config's <appSettings>,
-                // this same code path starts returning real place names
-                // automatically, no other changes needed.
+                // No key configured - show coordinates rather than failing.
                 _placeNameCache[roundedCoordinateKey] = roundedCoordinateKey;
+                return roundedCoordinateKey;
+            }
+
+            // Google was slow recently, or this request already spent its
+            // geocoding budget: skip the network call. Return coordinates
+            // WITHOUT caching, so this point is retried on a later request
+            // once the circuit closes / the cache has warmed.
+            if (GeocodeCircuitOpen || GeocodeBudgetSpent())
+            {
                 return roundedCoordinateKey;
             }
 
@@ -1817,7 +1870,7 @@ namespace FASSET.eCheckIn_v1.Controllers
                     "https://maps.googleapis.com/maps/api/geocode/json?latlng={0},{1}&key={2}",
                     lat, lng, apiKey);
 
-                using (var client = new WebClient())
+                using (var client = new TimedWebClient())
                 {
                     string json = client.DownloadString(url);
                     var serializer = new JavaScriptSerializer();
@@ -1830,17 +1883,28 @@ namespace FASSET.eCheckIn_v1.Controllers
                         return placeName;
                     }
                 }
+
+                // A fast, real "no name" answer (e.g. ZERO_RESULTS): cache the
+                // coordinates so we don't keep re-asking for a point Google
+                // can't name anyway.
+                _placeNameCache[roundedCoordinateKey] = roundedCoordinateKey;
+                return roundedCoordinateKey;
             }
-            catch
+            catch (WebException)
             {
-                // Network hiccup, quota exceeded, malformed coordinates, etc.
-                // Fall back to raw coordinates rather than breaking the report.
+                // Timeout or network failure: trip the circuit so we stop
+                // hammering a slow/unreachable Google for a couple of minutes.
+                // Don't cache, so it retries once the circuit closes.
+                _geocodeCircuitOpenUntilUtc = DateTime.UtcNow.AddSeconds(GeocodeCircuitCooloffSeconds);
+                return roundedCoordinateKey;
             }
-
-            _placeNameCache[roundedCoordinateKey] = roundedCoordinateKey;
-            return roundedCoordinateKey;
+            catch (Exception)
+            {
+                // Bad coordinate / parse error - fall back for this one point
+                // only, without tripping the circuit.
+                return roundedCoordinateKey;
+            }
         }
-
         // Minimal shape of Google's Geocoding API response — only the
         // fields this report actually uses.
         private class GeocodeResponse
