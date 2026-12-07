@@ -43,7 +43,12 @@ namespace FASSET.eCheckIn_v1.Controllers
         public ActionResult Index()
         {
             ViewBag.Employees = _dbAccess.GetAllEmployeesDetailed();
-            ViewBag.Departments = _dbAccess.GetDepartmentNamesForReporting();
+            // Department dropdown is keyed by Departments.Id (value) with the
+            // name shown to the user. Storing the Id - not the name - keeps
+            // Employees.DepartmentName consistent with the rest of the table,
+            // where it holds a numeric Departments.Id code. The grid resolves
+            // the Id back to a name for display (see the view).
+            ViewBag.Departments = _dbAccess.GetDepartmentIdNames();
             return View();
         }
 

@@ -1645,6 +1645,15 @@
                     Users
                 </a>
             }
+
+            @if (User.IsInRole("Admin"))
+            {
+                <a href="@Url.Action("Index", "Health")" class="sidebar-link">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3 8 4-16 3 8h4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    System Health
+                </a>
+            }
+
             <a href="#" class="sidebar-link" onclick="document.getElementById('logOutForm').submit(); return false;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" stroke-linecap="round" stroke-linejoin="round" /><path d="M16 17l5-5-5-5M21 12H9" stroke-linecap="round" stroke-linejoin="round" /></svg>
                 Log Out

@@ -1,0 +1,486 @@
+﻿@{
+    Layout = "~/Views/Shared/_AdminShell.cshtml";
+    ViewBag.Title = "System Health";
+}
+
+@section styles {
+    <style>
+        .health {
+            --green: #2e9e4a;
+            --red: #a13022;
+            --amber: #c47f0c;
+            --muted: #64748b;
+            --line: #e2e8f0;
+            --ink: #1e293b;
+        }
+
+            .health .cards {
+                display: grid;
+                grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
+                gap: 14px;
+                margin-bottom: 22px;
+            }
+
+            .health .card {
+                background: #fff;
+                border: 1px solid var(--line);
+                border-radius: 12px;
+                padding: 16px;
+            }
+
+                .health .card .label {
+                    font-size: 12px;
+                    color: var(--muted);
+                    text-transform: uppercase;
+                    letter-spacing: .04em;
+                }
+
+                .health .card .value {
+                    font-size: 26px;
+                    font-weight: 700;
+                    margin-top: 6px;
+                }
+
+            .health .sub2 {
+                color: var(--muted);
+                font-size: 12px;
+                margin-top: 2px;
+            }
+
+            .health .dot {
+                display: inline-block;
+                width: 12px;
+                height: 12px;
+                border-radius: 50%;
+                margin-right: 8px;
+                vertical-align: middle;
+            }
+
+            .health .ok {
+                color: var(--green);
+            }
+
+            .health .bad {
+                color: var(--red);
+            }
+
+            .health .warn {
+                color: var(--amber);
+            }
+
+            .health .dot.ok {
+                background: var(--green);
+            }
+
+            .health .dot.bad {
+                background: var(--red);
+            }
+
+            .health .dot.warn {
+                background: var(--amber);
+            }
+
+            .health .toolbar {
+                display: flex;
+                gap: 10px;
+                align-items: center;
+                flex-wrap: wrap;
+                margin-bottom: 6px;
+            }
+
+            .health select, .health button {
+                font: inherit;
+                padding: 8px 12px;
+                border: 1px solid var(--line);
+                border-radius: 8px;
+                background: #fff;
+                cursor: pointer;
+                color: var(--ink);
+            }
+
+                .health button.primary {
+                    background: #1b3f6e;
+                    color: #fff;
+                    border-color: #1b3f6e;
+                }
+
+            .health .right {
+                margin-left: auto;
+            }
+
+            .health .listsummary {
+                color: var(--muted);
+                font-size: 12px;
+                margin: 0 2px 12px;
+            }
+
+            .health .errlist {
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .health .erritem {
+                background: #fff;
+                border: 1px solid var(--line);
+                border-radius: 10px;
+                overflow: hidden;
+            }
+
+            .health .errhead {
+                display: flex;
+                align-items: flex-start;
+                gap: 12px;
+                padding: 12px 14px;
+                cursor: pointer;
+            }
+
+                .health .errhead:hover {
+                    background: #f8fafc;
+                }
+
+            .health .chev {
+                color: #94a3b8;
+                transition: transform .15s;
+                flex-shrink: 0;
+                margin-top: 2px;
+            }
+
+            .health .erritem.open .chev {
+                transform: rotate(90deg);
+            }
+
+            .health .errmsg {
+                flex: 1;
+                font-size: 13.5px;
+                color: var(--ink);
+                word-break: break-word;
+            }
+
+            .health .errmeta {
+                display: flex;
+                gap: 6px;
+                align-items: center;
+                flex-shrink: 0;
+            }
+
+            .health .count {
+                background: var(--red);
+                color: #fff;
+                border-radius: 999px;
+                padding: 2px 9px;
+                font-size: 11px;
+                font-weight: 700;
+            }
+
+            .health .pill {
+                display: inline-block;
+                padding: 2px 9px;
+                border-radius: 999px;
+                font-size: 11px;
+                background: #eef2f7;
+                color: var(--muted);
+            }
+
+            .health .errdetail {
+                display: none;
+                border-top: 1px solid var(--line);
+                background: #f8fafc;
+                padding: 12px 14px;
+            }
+
+            .health .erritem.open .errdetail {
+                display: block;
+            }
+
+            .health .errdetail .seen {
+                color: var(--muted);
+                font-size: 12px;
+                margin-bottom: 8px;
+            }
+
+            .health .occ {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 12.5px;
+                background: #fff;
+                border: 1px solid var(--line);
+                border-radius: 8px;
+                overflow: hidden;
+            }
+
+                .health .occ th {
+                    text-align: left;
+                    padding: 7px 10px;
+                    color: var(--muted);
+                    font-size: 11px;
+                    text-transform: uppercase;
+                    letter-spacing: .03em;
+                    background: #f8fafc;
+                    border-bottom: 1px solid var(--line);
+                }
+
+                .health .occ td {
+                    padding: 7px 10px;
+                    border-bottom: 1px solid #eef2f7;
+                    color: var(--ink);
+                }
+
+            .health .occbtn {
+                font: inherit;
+                font-size: 12px;
+                padding: 4px 10px;
+                border: 1px solid var(--line);
+                border-radius: 6px;
+                background: #fff;
+                color: #1b3f6e;
+                cursor: pointer;
+            }
+
+                .health .occbtn:hover {
+                    background: #f1f5f9;
+                }
+
+            .health .empty {
+                padding: 24px;
+                text-align: center;
+                color: var(--muted);
+                border: 1px solid var(--line);
+                border-radius: 10px;
+                background: #fff;
+            }
+
+            .health .occmodal {
+                display: none;
+                position: fixed;
+                inset: 0;
+                background: rgba(15,23,42,.5);
+                z-index: 3000;
+                align-items: center;
+                justify-content: center;
+                padding: 20px;
+            }
+
+                .health .occmodal.show {
+                    display: flex;
+                }
+
+            .health .occmodal-box {
+                background: #fff;
+                border-radius: 12px;
+                max-width: 780px;
+                width: 100%;
+                max-height: 86vh;
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+                box-shadow: 0 20px 60px rgba(0,0,0,.3);
+            }
+
+            .health .occmodal-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 14px 18px;
+                border-bottom: 1px solid var(--line);
+                font-weight: 700;
+                color: var(--ink);
+            }
+
+            .health .occmodal-x {
+                border: none;
+                background: none;
+                font-size: 24px;
+                line-height: 1;
+                cursor: pointer;
+                color: var(--muted);
+                padding: 0 4px;
+            }
+
+            .health .occmodal-body {
+                padding: 16px 18px;
+                overflow: auto;
+            }
+
+            .health .mrow {
+                display: flex;
+                gap: 14px;
+                padding: 8px 0;
+                border-bottom: 1px solid #eef2f7;
+            }
+
+                .health .mrow .ml {
+                    width: 150px;
+                    flex-shrink: 0;
+                    color: var(--muted);
+                    font-size: 12px;
+                    text-transform: uppercase;
+                    letter-spacing: .03em;
+                }
+
+                .health .mrow .mv {
+                    flex: 1;
+                    font-size: 13px;
+                    color: var(--ink);
+                    word-break: break-word;
+                }
+
+                    .health .mrow .mv pre {
+                        margin: 0;
+                        white-space: pre-wrap;
+                        word-break: break-word;
+                        font-family: Consolas,monospace;
+                        font-size: 12px;
+                        color: #334155;
+                        max-height: 340px;
+                        overflow: auto;
+                    }
+    </style>
+}
+
+<div class="health">
+    <div class="cards">
+        <div class="card">
+            <div class="label">SQL Server</div>
+            <div class="value"><span id="sqlDot" class="dot warn"></span><span id="sqlText">Checking...</span></div>
+            <div class="sub2" id="sqlMs"></div>
+        </div>
+        <div class="card"><div class="label">Errors (last hour)</div><div class="value" id="errHour">-</div></div>
+        <div class="card"><div class="label">Errors (today)</div><div class="value" id="errToday">-</div></div>
+        <div class="card">
+            <div class="label">Last checked</div>
+            <div class="value" style="font-size:16px;" id="lastChecked">-</div>
+            <div class="sub2" id="serverTime"></div>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <label>
+            Show errors from
+            <select id="window">
+                <option value="1">last hour</option>
+                <option value="24">last 24 hours</option>
+                <option value="168">last 7 days</option>
+                <option value="720">last 30 days</option>
+                <option value="2160" selected>last 90 days</option>
+                <option value="0">all time</option>
+            </select>
+        </label>
+        <button id="reload" class="primary">Refresh now</button>
+        <span class="right sub2">Auto-refreshing every 30s</span>
+    </div>
+    <div class="listsummary" id="listSummary"></div>
+    <div class="errlist" id="rows"><div class="empty">Loading...</div></div>
+
+    <div class="occmodal" id="occModal">
+        <div class="occmodal-box">
+            <div class="occmodal-head"><span>Error details</span><button class="occmodal-x" onclick="closeOcc()">&times;</button></div>
+            <div class="occmodal-body" id="modalBody"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    var pingUrl='@Url.Action("Ping","Health")', errUrl='@Url.Action("Errors","Health")';
+    function esc(s){return (s==null?'':String(s)).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+    function firstLine(s){ if(!s) return ''; var i=s.indexOf('\n'); return (i<0?s:s.substring(0,i)); }
+    function cleanSys(s){ return firstLine(s).replace(/^[\w\.]+Exception\s*\([^)]*\):\s*/,'').trim(); }
+    function headlineOf(x){ var sys=cleanSys(x.sysErr); return sys || (x.appErr||'').trim() || '(no message logged)'; }
+    function signatureOf(h){ return h.replace(/'[^']*'/g,"'\u2026'").replace(/\[[^\]]*\]/g,'').replace(/\s+/g,' ').trim(); }
+    function codeLabel(c){ if(c==null) return ''; var m={'-1':'Rejected','-3':'Validation','-99':'Unhandled'}; return m[String(c)]||('Code '+c); }
+    function nameFromMsg(x){
+        var s=(x.sysErr||'')+' '+(x.appErr||'');
+        var m=s.match(/nvarchar value '([^']+)'/); if(m) return m[1].trim();
+        m=s.match(/employee:\s*([^,\]]+)/i); if(m) return m[1].trim();
+        return '';
+    }
+
+    function ping(){
+        fetch(pingUrl,{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+            var dot=document.getElementById('sqlDot'),txt=document.getElementById('sqlText');
+            if(d.sqlOk){dot.className='dot ok';txt.textContent='Connected';txt.className='ok';}
+            else{dot.className='dot bad';txt.textContent='Unreachable';txt.className='bad';}
+            document.getElementById('sqlMs').textContent=d.sqlOk?(d.sqlMs+' ms'):(d.detail||'');
+            var hc=document.getElementById('errHour'); hc.textContent=d.errorsLastHour;
+            hc.className='value '+(d.errorsLastHour>=2?'bad':(d.errorsLastHour>0?'warn':''));
+            document.getElementById('errToday').textContent=d.errorsToday;
+            document.getElementById('lastChecked').textContent=new Date().toLocaleTimeString();
+            document.getElementById('serverTime').textContent='Server: '+d.serverTime;
+        }).catch(function(){
+            var dot=document.getElementById('sqlDot'),txt=document.getElementById('sqlText');
+            dot.className='dot bad';txt.textContent='App not responding';txt.className='bad';
+        });
+    }
+
+    // One accordion open at a time.
+    function toggleItem(head){
+        var item=head.parentNode, wasOpen=item.classList.contains('open');
+        var open=document.querySelectorAll('.health .erritem.open');
+        for(var i=0;i<open.length;i++) open[i].classList.remove('open');
+        if(!wasOpen) item.classList.add('open');
+    }
+
+    // Full-details modal.
+    function showOcc(i){
+        var x=(window.__healthOcc||[])[i]; if(!x) return;
+        function row(l,v){ return '<div class="mrow"><div class="ml">'+esc(l)+'</div><div class="mv">'+((v==null||v==='')?'\u2014':esc(v))+'</div></div>'; }
+        var html='';
+        html+=row('Error ID', x.errId);
+        html+=row('Date', x.date);
+        html+=row('Name', (x.name&&x.name.trim())?x.name:nameFromMsg(x));
+        html+=row('Department', x.dept);
+        html+=row('Code (is_valid)', x.isValid);
+        html+=row('Severity', x.severity);
+        html+=row('State', x.state);
+        html+=row('App message', x.appErr);
+        html+='<div class="mrow"><div class="ml">System error</div><div class="mv"><pre>'+(x.sysErr?esc(x.sysErr):'\u2014')+'</pre></div></div>';
+        document.getElementById('modalBody').innerHTML=html;
+        document.getElementById('occModal').classList.add('show');
+    }
+    function closeOcc(){ document.getElementById('occModal').classList.remove('show'); }
+
+    function loadErrors(){
+        var h=document.getElementById('window').value;
+        var cont=document.getElementById('rows'), summ=document.getElementById('listSummary');
+        cont.innerHTML='<div class="empty">Loading...</div>'; summ.textContent='';
+        fetch(errUrl+'?hours='+h+'&take=500',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+            if(d.error){cont.innerHTML='<div class="empty bad">Could not read error log: '+esc(d.error)+'</div>';return;}
+            if(!d.rows||!d.rows.length){cont.innerHTML='<div class="empty">No errors in this window \u2014 all clear.</div>';return;}
+            window.__healthOcc=d.rows;
+            var groups={}, order=[], total=d.rows.length;
+            d.rows.forEach(function(x,idx){
+                var sig=signatureOf(headlineOf(x));
+                if(!groups[sig]){ groups[sig]={sig:sig,count:0,latest:x.date,earliest:x.date,code:x.isValid,items:[]}; order.push(sig); }
+                var g=groups[sig]; g.count++;
+                if(x.date>g.latest){ g.latest=x.date; g.code=x.isValid; }
+                if(x.date<g.earliest) g.earliest=x.date;
+                g.items.push({ date:x.date, dept:x.dept, name:(x.name&&x.name.trim())?x.name.trim():nameFromMsg(x), idx:idx });
+            });
+            order.sort(function(a,b){ return groups[b].latest.localeCompare(groups[a].latest); });
+            summ.textContent=order.length+' distinct issue'+(order.length===1?'':'s')+' \u00b7 '+total+' total occurrence'+(total===1?'':'s');
+            cont.innerHTML=order.map(function(k){
+                var g=groups[k];
+                var cl=codeLabel(g.code), codeChip=cl?('<span class="pill">'+esc(cl)+'</span>'):'';
+                var countChip=g.count>1?('<span class="count">\u00d7'+g.count+'</span>'):'';
+                var rowsHtml=g.items.sort(function(a,b){return b.date.localeCompare(a.date);}).map(function(it){
+                    return '<tr><td>'+esc(it.date)+'</td><td>'+(it.dept?esc(it.dept):'\u2014')+'</td><td>'+(it.name?esc(it.name):'\u2014')+'</td>'
+                        + '<td><button class="occbtn" onclick="showOcc('+it.idx+')">Full details</button></td></tr>';
+                }).join('');
+                return '<div class="erritem"><div class="errhead" onclick="toggleItem(this)">'
+                    + '<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+                    + '<div class="errmsg">'+esc(g.sig)+'</div>'
+                    + '<div class="errmeta">'+countChip+codeChip+'</div></div>'
+                    + '<div class="errdetail">'
+                    + '<div class="seen">'+g.count+' occurrence'+(g.count===1?'':'s')+' \u00b7 first '+esc(g.earliest)+' \u00b7 latest '+esc(g.latest)+'</div>'
+                    + '<table class="occ"><thead><tr><th>Date</th><th>Department</th><th>Name</th><th>Details</th></tr></thead><tbody>'+rowsHtml+'</tbody></table>'
+                    + '</div></div>';
+            }).join('');
+        }).catch(function(){document.getElementById('rows').innerHTML='<div class="empty bad">Could not reach the server.</div>';});
+    }
+
+    document.getElementById('reload').addEventListener('click',function(){ping();loadErrors();});
+    document.getElementById('window').addEventListener('change',loadErrors);
+    document.getElementById('occModal').addEventListener('click',function(e){ if(e.target===this) closeOcc(); });
+    document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeOcc(); });
+    ping();loadErrors();setInterval(ping,30000);
+</script>

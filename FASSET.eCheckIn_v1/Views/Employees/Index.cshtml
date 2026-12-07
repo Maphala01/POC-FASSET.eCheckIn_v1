@@ -2,7 +2,23 @@
 @{
     Layout = null;
     var employees = ViewBag.Employees as List<EmployeeDetail> ?? new List<EmployeeDetail>();
-    var departments = ViewBag.Departments as List<string> ?? new List<string>();
+    // Departments now arrive as Id -> Name pairs (dal.GetDepartmentIdNames).
+    // The dropdown submits the Id (value), shows the Name (text); the grid
+    // resolves a stored Id back to its name for display.
+    var departments = ViewBag.Departments as List<KeyValuePair<int, string>> ?? new List<KeyValuePair<int, string>>();
+    var deptById = new Dictionary<int, string>();
+    foreach (var d in departments) { deptById[d.Key] = d.Value; }
+
+    // Employees.DepartmentName holds a Departments.Id code. Resolve it to
+    // the real department name for display. Any legacy record still holding
+    // a literal name that doesn't parse as an Id falls back to the raw text.
+    Func<string, string> deptDisplay = raw =>
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "-";
+        int rawId;
+        if (int.TryParse(raw, out rawId) && deptById.ContainsKey(rawId)) return deptById[rawId];
+        return raw;
+    };
 }
 
 <!DOCTYPE html>
@@ -629,7 +645,7 @@
                     {
                         <tr data-id="@(e.Id)" data-name="@(e.Name)" data-department="@(e.DepartmentName)" data-gender="@(e.Gender)" data-ethnicity="@(e.Ethnicity)" data-occlevel="@(e.OccupationalLevel)" data-position="@(e.Position)" data-active="@(e.IsActive.ToString().ToLower())">
                             <td><a href="@Url.Action("History", "Employees", new { name = e.Name })" style="color:#1b3f6e; text-decoration:underline;">@e.Name</a></td>
-                            <td>@(string.IsNullOrWhiteSpace(e.DepartmentName) ? "-" : e.DepartmentName)</td>
+                            <td>@deptDisplay(e.DepartmentName)</td>
                             <td>@(string.IsNullOrWhiteSpace(e.Position) ? "-" : e.Position)</td>
                             <td><span class="status-pill @(e.IsActive ? "active" : "inactive")">@(e.IsActive ? "Active" : "Inactive")</span></td>
                             <td class="row-actions">
@@ -662,7 +678,7 @@
                         <option value="">Select a department</option>
                         @foreach (var d in departments)
                         {
-                            <option value="@d">@d</option>
+                            <option value="@d.Key">@d.Value</option>
                         }
                     </select>
                 </div>
@@ -714,6 +730,8 @@
             document.getElementById('employeeModalTitle').textContent = 'Edit Employee';
             document.getElementById('empId').value = row.getAttribute('data-id');
             document.getElementById('empName').value = row.getAttribute('data-name') || '';
+            // data-department holds the stored Departments.Id, which matches
+            // the dropdown option values, so the right department preselects.
             document.getElementById('empDepartment').value = row.getAttribute('data-department') || '';
             document.getElementById('empPosition').value = row.getAttribute('data-position') || '';
             document.getElementById('empOccLevel').value = row.getAttribute('data-occlevel') || '';
